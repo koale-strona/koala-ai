@@ -4949,17 +4949,6 @@ async function askKoala() {
 
   if (koalaRequestPending) return;
 
-  if (role === "guest") {
-
-    addAIMessage(
-      "🔒 Zaloguj się, aby korzystać z Koala.ai.",
-      "bot"
-    );
-
-    return;
-  }
-
-
  const inputs = [...document.querySelectorAll("#aiInput")];
 
 const input = inputs.find(el =>
