@@ -1,0 +1,5 @@
+# The Koale-Zadania site keeps its page in this package directory and shares
+# the Koala function code from the repository root.
+[functions]
+directory = "/netlify/functions"
+node_bundler = "esbuild"

@@ -1,17 +1,38 @@
-"""Local Koala preview with a loopback-only proxy to the Koala Netlify function."""
+"""Local Koala preview using the repository's own Koala function code."""
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
 import json
+import shutil
+import subprocess
 import webbrowser
 
 
 PAGE_PATH = Path(__file__).with_name("index.html")
-API_URL = "https://koale.netlify.app/.netlify/functions/koala"
+REPO_ROOT = PAGE_PATH.parent.parent
 MAX_BODY_BYTES = 180_000
 PORTS = (8888, 8889, 8890, 8765)
+NODE_HANDLER_SCRIPT = r'''
+import handler from "./netlify/functions/koala.mjs";
+let body = "";
+for await (const chunk of process.stdin) body += chunk;
+try {
+  const request = new Request("http://127.0.0.1/.netlify/functions/koala", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body
+  });
+  const response = await handler(request);
+  process.stdout.write(JSON.stringify({
+    status: response.status,
+    contentType: response.headers.get("content-type") || "application/json; charset=utf-8",
+    body: await response.text()
+  }));
+} catch (error) {
+  process.stderr.write(String(error?.stack || error));
+  process.exitCode = 1;
+}
+'''
 
 
 class KoalaLocalPreviewHandler(BaseHTTPRequestHandler):
@@ -66,30 +87,31 @@ class KoalaLocalPreviewHandler(BaseHTTPRequestHandler):
             return
 
         body = self.rfile.read(content_length)
-        upstream_request = Request(
-            API_URL,
-            data=body,
-            headers={
-                "Content-Type": self.headers.get("Content-Type", "application/json"),
-                "Accept": "application/json",
-                "User-Agent": "KoalaLocalPreview/1.0",
-            },
-            method="POST",
-        )
-
+        node_path = shutil.which("node")
+        if not node_path:
+            message = {"answer": "Do lokalnego silnika Koali potrzebny jest Node.js."}
+            self.send_payload(503, json.dumps(message, ensure_ascii=False).encode("utf-8"))
+            return
         try:
-            with urlopen(upstream_request, timeout=35) as response:
-                response_body = response.read(MAX_BODY_BYTES + 1)
-                response_type = response.headers.get("Content-Type", "application/json; charset=utf-8")
-                self.send_payload(response.status, response_body[:MAX_BODY_BYTES], response_type)
-        except HTTPError as error:
-            response_body = error.read(MAX_BODY_BYTES + 1)
-            response_type = error.headers.get("Content-Type", "application/json; charset=utf-8")
-            self.send_payload(error.code, response_body[:MAX_BODY_BYTES], response_type)
-        except (URLError, TimeoutError, OSError):
-            message = {
-                "answer": "Nie udało się połączyć z funkcją Koali. Sprawdź internet i spróbuj ponownie."
-            }
+            result = subprocess.run(
+                [node_path, "--input-type=module", "-e", NODE_HANDLER_SCRIPT],
+                input=body,
+                capture_output=True,
+                timeout=25,
+                cwd=REPO_ROOT,
+                check=False,
+            )
+            if result.returncode != 0:
+                raise RuntimeError(result.stderr.decode("utf-8", errors="replace")[:1200])
+            envelope = json.loads(result.stdout.decode("utf-8"))
+            response_body = str(envelope.get("body", "{}")).encode("utf-8")[:MAX_BODY_BYTES]
+            response_type = envelope.get("contentType", "application/json; charset=utf-8")
+            self.send_payload(int(envelope.get("status", 200)), response_body, response_type)
+        except subprocess.TimeoutExpired:
+            message = {"answer": "Koala potrzebuje więcej czasu. Spróbuj krótszego pytania."}
+            self.send_payload(504, json.dumps(message, ensure_ascii=False).encode("utf-8"))
+        except (OSError, RuntimeError, json.JSONDecodeError, ValueError):
+            message = {"answer": "Lokalny silnik Koali nie uruchomił się poprawnie. Sprawdź Node.js i spróbuj ponownie."}
             self.send_payload(502, json.dumps(message, ensure_ascii=False).encode("utf-8"))
 
 
