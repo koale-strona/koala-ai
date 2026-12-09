@@ -9,6 +9,7 @@ import webbrowser
 
 
 PAGE_PATH = Path(__file__).with_name("index.html")
+KOALA_PAGE_PATH = Path(__file__).with_name("koala.html")
 REPO_ROOT = PAGE_PATH.parent.parent
 MAX_BODY_BYTES = 180_000
 PORTS = (8888, 8889, 8890, 8765)
@@ -54,13 +55,17 @@ class KoalaLocalPreviewHandler(BaseHTTPRequestHandler):
             self.send_response(204)
             self.end_headers()
             return
-        if path not in ("/", "/zadania", "/zadania/"):
+        if path in ("/koala", "/koala/"):
+            page_path = KOALA_PAGE_PATH
+        elif path in ("/", "/zadania", "/zadania/"):
+            page_path = PAGE_PATH
+        else:
             self.send_payload(404, b"Nie znaleziono strony.", "text/plain; charset=utf-8")
             return
         try:
-            self.send_payload(200, PAGE_PATH.read_bytes(), "text/html; charset=utf-8")
+            self.send_payload(200, page_path.read_bytes(), "text/html; charset=utf-8")
         except OSError:
-            self.send_payload(500, b"Nie udalo sie odczytac zadania/index.html.", "text/plain; charset=utf-8")
+            self.send_payload(500, b"Nie udalo sie odczytac lokalnej strony.", "text/plain; charset=utf-8")
 
     def do_OPTIONS(self):
         if self.path != "/.netlify/functions/koala":
@@ -133,9 +138,9 @@ def main():
         raise SystemExit("Nie udało się znaleźć wolnego portu localhost.")
 
     address = f"http://127.0.0.1:{server.server_port}/"
-    print(f"Lokalna strona Koali: {address}", flush=True)
+    print(f"Lokalna strona Koali: {address}koala", flush=True)
     print("Zamknij to okno, aby zatrzymać lokalny serwer.", flush=True)
-    webbrowser.open(address)
+    webbrowser.open(address + "koala")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

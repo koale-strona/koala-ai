@@ -352,46 +352,48 @@ const QUERY_EXPANSIONS = [
 ];
 
 export function getCrawlerTerms(question) {
-  const normalized = normalizeSearchText(`${question} ${getExpandedSearchText(question)}`);
+  const normalizedQuestion = normalizeSearchText(question);
+  const expandedText = normalizeSearchText(getExpandedSearchText(question));
+  const normalized = `${normalizedQuestion} ${expandedText}`;
   const language = detectQuestionLanguage(question);
   const languageStopWords = getLanguageStopWords(language);
-  let candidates = tokenize(normalized);
-  if (["ja", "zh", "th"].includes(language)) {
-    const characters = Array.from(normalized.replace(/\s+/g, ""));
-    candidates = characters.slice(0, 160).map((_, index) => characters.slice(index, index + 2).join(""));
-  }
-  const rawTerms = candidates.filter(term =>
-    !STOP_WORDS.has(term) && !languageStopWords.has(term)
-  );
-  const terms = [...rawTerms];
+  const unspacedLanguage = ["ja", "zh", "th"].includes(language);
+  const candidatesFor = value => {
+    if (!unspacedLanguage) return tokenize(value);
+    const characters = Array.from(value.replace(/\s+/g, ""));
+    return characters.slice(0, 160).map((_, index) => characters.slice(index, index + 2).join(""));
+  };
+  const minimumLength = unspacedLanguage ? 2 : 3;
+  const useful = term => term.length >= minimumLength
+    && !STOP_WORDS.has(term) && !languageStopWords.has(term);
+  const primaryTerms = unique(candidatesFor(normalizedQuestion).filter(useful));
+  const expandedTerms = unique(candidatesFor(expandedText).filter(useful))
+    .filter(term => !primaryTerms.includes(term));
+  const rawTerms = unique([...primaryTerms, ...expandedTerms]);
+  const terms = [...primaryTerms];
 
-  // Frazy dwuwyrazowe pomagają odróżnić pojęcia o podobnych pojedynczych słowach.
-  // Nie łączymy tokenów dla języków, w których typowo nie rozdziela się słów spacją.
-  if (!["ja", "zh", "th"].includes(language)) {
-    for (let index = 0; index < rawTerms.length - 1; index++) {
-      const left = rawTerms[index];
-      const right = rawTerms[index + 1];
-      if (left.length >= 3 && right.length >= 3) terms.push(left + " " + right);
+  // Keep the words from the user's query ahead of expansion variants so long
+  // synonym lists cannot push the actual topic outside the term limit.
+  if (!unspacedLanguage) {
+    for (let index = 0; index < primaryTerms.length - 1 && index < 6; index++) {
+      terms.push(`${primaryTerms[index]} ${primaryTerms[index + 1]}`);
     }
   }
+  terms.push(...expandedTerms.slice(0, 12));
 
   for (const expansion of QUERY_EXPANSIONS) {
     if (expansion.match.test(normalized)) terms.push(...expansion.terms);
   }
 
-  // Dodajemy łagodny rdzeń dla polskich końcówek fleksyjnych. Nie usuwamy
-  // oryginalnego słowa, bo tytuły stron mogą zawierać pełną formę.
   for (const term of rawTerms) {
     if (term.length >= 7) {
-      const stem = term.replace(/(owego|owej|owych|ami|ach|owie|acji|ację|acja|enia|enie|ego|emu|owej|ami|ów|om|ie|em|ę|ą|y|a|e|u|i)$/u, "");
+      const stem = term.replace(/(owego|owej|owych|ami|ach|owie|acji|ację|acja|enia|enie|ego|emu|ów|om|ie|em|ę|ą|y|a|e|u|i)$/u, "");
       if (stem.length >= 4 && stem !== term) terms.push(stem);
     }
   }
 
-  const minimumLength = ["ja", "zh", "th"].includes(language) ? 2 : 3;
   return unique(terms).filter(term => term.length >= minimumLength).slice(0, CRAWLER_MAX_TERMS);
 }
-
 export function scoreCrawlerText(value, terms) {
   const normalized = normalizeSearchText(value);
   if (!normalized || !terms.length) return 0;

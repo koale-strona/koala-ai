@@ -1,2 +1,3 @@
 # Keep Koala's backend request same-origin on the separate Zadania site.
+/koala /koala.html 200
 /api/koala /.netlify/functions/koala 200
