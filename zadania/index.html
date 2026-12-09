@@ -1707,21 +1707,17 @@ onclick="askKoala()"
 const GOOGLE_SHEETS_URL = "https://script.google.com/macros/s/AKfycbzDcUrRptgsCjE__4vaiY51H52XQe6WBtZoaxWJPC9Cl7hFB36JWTmDmszDCeiRP8hgrg/exec";
 
 /*
-  Endpoint Koala.ai.
-
-  NIE wpisuj tutaj klucza OpenAI/API.
-
-  Jeżeli masz własny backend, np.:
-
-  https://twoja-strona.netlify.app/.netlify/functions/koala
-
-  wpisz jego adres tutaj.
-
-  Domyślnie zostawiamy pusty.
+  Koala korzysta wyłącznie z własnej funkcji Netlify.
+  Najpierw próbujemy funkcji na tej samej witrynie, a potem zapasowej
+  instalacji backendu. Dzięki temu strona działa także jako osobny serwis.
 */
-const KOALA_API_URL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
-  ? location.origin + "/.netlify/functions/koala"
-  : "https://koale.netlify.app/.netlify/functions/koala";
+const KOALA_API_URLS = [...new Set([
+  location.origin && location.origin !== "null"
+    ? location.origin + "/.netlify/functions/koala"
+    : "",
+  "https://koale.netlify.app/.netlify/functions/koala"
+].filter(Boolean))];
+const KOALA_API_URL = KOALA_API_URLS[0] || "";
 
 
 /* =========================================================
@@ -5026,32 +5022,64 @@ else addAIMessage(question, "user");
       "bot"
     );
 
-const response =
-  await fetch(
-    KOALA_API_URL,
-    {
+const requestBody = JSON.stringify({
+  message: question,
+  history: imagePayload
+    ? koalaHistory.slice(-4).map(item => ({ role: item.role, text: String(item.text || "").slice(0, 350) }))
+    : koalaHistory,
+  ...(imagePayload ? { image: { mimeType: imagePayload.mimeType, data: imagePayload.data } } : {}),
+  ...(role === "nauczyciel" && currentUser && isKoalaTeacherTask(question) ? {
+    sessionToken: maintenanceToken(),
+    userName: currentUser.name
+  } : {})
+});
+
+let response = null;
+let result = null;
+let lastEndpointError = null;
+
+for (let endpointIndex = 0; endpointIndex < KOALA_API_URLS.length; endpointIndex++) {
+  try {
+    const endpointResponse = await fetch(KOALA_API_URLS[endpointIndex], {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
+      headers: { "Content-Type": "application/json" },
       signal: controller.signal,
-      body: JSON.stringify({
-        message: question,
-        history: imagePayload
-          ? koalaHistory.slice(-4).map(item => ({ role: item.role, text: String(item.text || "").slice(0, 350) }))
-          : koalaHistory,
-        ...(imagePayload ? { image: { mimeType: imagePayload.mimeType, data: imagePayload.data } } : {}),
-        ...(role === "nauczyciel" && currentUser && isKoalaTeacherTask(question) ? {
-          sessionToken: maintenanceToken(),
-          userName: currentUser.name
-        } : {})
-      })
+      body: requestBody
+    });
+
+    const endpointUnavailable =
+      endpointResponse.status === 404 ||
+      endpointResponse.status === 405 ||
+      endpointResponse.status >= 500;
+
+    if (endpointUnavailable && endpointIndex < KOALA_API_URLS.length - 1) {
+      lastEndpointError = new Error("Endpoint Koali zwrócił HTTP " + endpointResponse.status);
+      continue;
     }
-  );
 
+    try {
+      result = await endpointResponse.json();
+    } catch (parseError) {
+      if (endpointIndex < KOALA_API_URLS.length - 1) {
+        lastEndpointError = parseError;
+        continue;
+      }
+      throw parseError;
+    }
 
-    const result =
-      await response.json();
+    response = endpointResponse;
+    break;
+  } catch (endpointError) {
+    if (endpointError?.name === "AbortError" || endpointIndex === KOALA_API_URLS.length - 1) {
+      throw endpointError;
+    }
+    lastEndpointError = endpointError;
+  }
+}
+
+if (!response || !result) {
+  throw lastEndpointError || new Error("Nie udało się połączyć z żadnym adresem funkcji Koali.");
+}
 
 
     const messages =
