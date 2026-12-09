@@ -1118,8 +1118,6 @@ footer {
     <button type="button" id="maintenanceButton" class="logout-btn hidden" onclick="showMaintenancePage()">🔧 Przerwa techniczna</button>
     <button class="logout-btn" onclick="logout()">🚪 Wyloguj</button>
   </div>
-  <button type="button" id="guestBackLogin" class="logout-btn hidden" onclick="backToLogin()">🔐 Logowanie personelu</button>
-
 </header>
 
 <!-- ============================= -->
@@ -1626,7 +1624,7 @@ footer {
       <button type="button" id="koalaTeacherPrompt" class="button secondary hidden" onclick="setKoalaPrompt('NAUCZYCIEL: Przygotuj scenariusz lekcji i mini-kartkówkę z tematu: ')">🎓 Narzędzia nauczyciela</button>
     </div>
 
-    <p class="ai-learning-note">Koala korzysta z własnej bazy i reguł. Szuka publicznych informacji w zaufanych źródłach naukowych, urzędowych, informacyjnych i praktycznych; nie używa zewnętrznego modelu AI.</p>
+    <p class="ai-learning-note">Koala jest dostępna bez logowania. Korzysta z własnej bazy i reguł oraz szuka publicznych informacji w zaufanych źródłach; nie używa zewnętrznego modelu AI.</p>
 
     <div
       id="aiMessages"
@@ -2335,13 +2333,6 @@ function finishStandaloneLogout() {
   window.location.reload();
 }
 
-function backToLogin() {
-  const token = maintenanceToken();
-  if (token) maintenanceJsonp({action:"logout",token}, finishStandaloneLogout);
-  else finishStandaloneLogout();
-}
-
-
 /* =========================================================
    WYLOGOWANIE
    ========================================================= */
@@ -2363,14 +2354,12 @@ function updateAccess() {
   const userInfo = document.getElementById("userInfo");
   const koalaTeacherPrompt = document.getElementById("koalaTeacherPrompt");
   if (koalaTeacherPrompt) koalaTeacherPrompt.classList.toggle("hidden", role !== "nauczyciel" || !currentUser);
-  const guestBackLogin = document.getElementById("guestBackLogin");
   const maintenanceButton = document.getElementById("maintenanceButton");
   if (maintenanceButton) {
     const isSadmin = String(role || "").trim().toLowerCase() === "sadmin";
     maintenanceButton.classList.toggle("hidden", !isSadmin);
     maintenanceButton.style.display = isSadmin ? "inline-block" : "none";
   }
-  if (guestBackLogin) guestBackLogin.classList.toggle("hidden", role !== "guest");
   const navAccounts = document.getElementById("navAccounts");
   if (navAccounts) navAccounts.classList.toggle("hidden", role !== "sadmin");
 
@@ -5361,6 +5350,7 @@ async function start() {
     localStorage.removeItem("koale_remembered_session");
   }
   loginScreen?.classList.add("hidden");
+  setSync("👀 Możesz korzystać z Koala.ai bez logowania.");
   updateAccess();
   renderAll();
   startChatRefresh();
