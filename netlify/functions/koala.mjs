@@ -36,9 +36,10 @@ const CRAWLER_MAX_SOURCES = 5;
 const CRAWLER_MAX_LINKS_PER_PAGE = 120;
 const CRAWLER_MAX_TERMS = 24;
 
-const FRONTEND_ORIGIN = "https://koalezadania.netlify.app";
+const FRONTEND_ORIGIN = "https://koale.netlify.app";
 const ALLOWED_ORIGINS = new Set([
   FRONTEND_ORIGIN,
+  "https://koalezadania.netlify.app",
   "http://localhost:8888",
   "http://127.0.0.1:8888",
   "http://localhost:3000"
