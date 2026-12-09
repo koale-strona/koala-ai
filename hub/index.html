@@ -65,7 +65,6 @@ footer{padding:22px;text-align:center;color:#656b75;font-size:12px;border-top:1p
 <main id="home" style="display:none">
 <section class="hero"><div class="icon">🐨</div><h1>koale<span>.</span></h1><p class="subtitle">Twoje aplikacje w jednym miejscu.</p></section>
 <section class="grid" aria-label="Aplikacje">
-<article class="card"><div class="cardhead"><div class="cardicon">📚</div><div><h2>Koale-Zadania</h2><p class="desc">Zadania, odpowiedzi, czat i plan lekcji.</p></div></div><button class="open" id="openTasks">Otwórz Koale-Zadania <span>→</span></button></article>
 <article class="card"><div class="cardhead"><div class="cardicon">🎮</div><div><h2>Koale Gry</h2><p class="desc">Gry edukacyjne i zręcznościowe w stylu Koale.</p></div></div><button class="open" id="openGames">Otwórz Koale Gry <span>→</span></button></article>
 <article class="card"><div class="cardhead"><div class="cardicon">🧮</div><div><h2>Koale Procentownik</h2><p class="desc">Przelicz punkty na procent i ocenę.</p></div></div><button class="open" id="openPercent">Otwórz Procentownik <span>→</span></button></article>
 </section>
@@ -90,12 +89,6 @@ footer{padding:22px;text-align:center;color:#656b75;font-size:12px;border-top:1p
 <footer id="footer" style="display:none">© 2026 Koale</footer>
 
 <script>
-document.getElementById('openTasks').addEventListener('click',()=>{
-  if (!portalAuth || !portalAuth.token || !portalAuth.user) { portalShowLogin(); return; }
-  const handoff = encodeURIComponent(JSON.stringify({token:portalAuth.token,refreshToken:portalAuth.refreshToken,user:portalAuth.user}));
-  location.href = 'https://koalezadania.netlify.app/#koale_auth=' + handoff;
-});
-
 document.getElementById('openGames').addEventListener('click',()=>{
   if (!portalAuth || !portalAuth.token || !portalAuth.user) { portalShowLogin(); return; }
   const handoff = encodeURIComponent(JSON.stringify({token:portalAuth.token,refreshToken:portalAuth.refreshToken,user:portalAuth.user}));

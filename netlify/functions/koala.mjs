@@ -40,6 +40,7 @@ const FRONTEND_ORIGIN = "https://koalezadania.netlify.app";
 const ALLOWED_ORIGINS = new Set([
   FRONTEND_ORIGIN,
   "http://localhost:8888",
+  "http://127.0.0.1:8888",
   "http://localhost:3000"
 ]);
 
@@ -131,6 +132,61 @@ const CRAWLER_SOURCES = [
     category: "poland",
     trust: 10,
     hints: ["polska", "ministerstwo", "urzędowy", "prawo", "informacje"]
+  },
+  {
+    name: "Pacjent.gov.pl — informacje zdrowotne",
+    url: "https://pacjent.gov.pl/",
+    category: "health",
+    trust: 10,
+    language: "pl",
+    hints: ["zdrowie", "pacjent", "profilaktyka", "leczenie", "szczepienia"]
+  },
+  {
+    name: "NHS — zdrowie i przepisy",
+    url: "https://www.nhs.uk/healthier-families/recipes/",
+    category: "recipes",
+    trust: 9,
+    language: "en",
+    hints: ["recipes", "healthy eating", "food", "health", "ingredients"]
+  },
+  {
+    name: "BBC Good Food — przepisy",
+    url: "https://www.bbcgoodfood.com/recipes",
+    category: "recipes",
+    trust: 8,
+    language: "en",
+    hints: ["recipes", "cooking", "ingredients", "food", "meal"]
+  },
+  {
+    name: "USDA — bezpieczeństwo żywności",
+    url: "https://www.fsis.usda.gov/food-safety",
+    category: "daily",
+    trust: 9,
+    language: "en",
+    hints: ["food safety", "storage", "cooking", "everyday", "home"]
+  },
+  {
+    name: "EFSA — Europejski Urząd ds. Bezpieczeństwa Żywności",
+    url: "https://www.efsa.europa.eu/",
+    category: "health",
+    trust: 10,
+    hints: ["food safety", "nutrition", "health", "risk assessment", "science"]
+  },
+  {
+    name: "Rządowe Centrum Bezpieczeństwa",
+    url: "https://www.gov.pl/web/rcb",
+    category: "poland",
+    trust: 10,
+    language: "pl",
+    hints: ["bezpieczeństwo", "ostrzeżenia", "pogoda", "sytuacje kryzysowe", "poradnik"]
+  },
+  {
+    name: "USGS — nauki o Ziemi",
+    url: "https://www.usgs.gov/",
+    category: "science",
+    trust: 10,
+    language: "en",
+    hints: ["science", "earth", "geology", "water", "environment"]
   },
   {
     name: "NASA — wiadomości naukowe",
@@ -288,6 +344,9 @@ const QUERY_EXPANSIONS = [
   { match: /\b(polska|polski|polskie|urzad|prawo|przepisy|ministerstwo)\b/, terms: ["polska", "polski", "gov"] },
   { match: /\b(historia|historyczny|historyczna)\b/, terms: ["historia", "history", "historyczny"] },
   { match: /\b(wiadomosci|aktualnosci|wydarzenia|co sie dzieje|co nowego|na swiecie|ze swiata|swiata|podsumuj)\b/, terms: ["news", "latest", "world", "global", "current affairs", "breaking"] },
+  { match: /\b(przepis|przepisy|gotowanie|pieczenie|skladniki|obiad|sniadanie|recipe|recipes|cooking|baking|ingredients)\b/, terms: ["recipe", "ingredients", "cooking", "food safety"] },
+  { match: /\b(zdrowie|zdrowotny|profilaktyka|odzywianie|dieta|pacjent|health|nutrition|wellness)\b/, terms: ["health", "prevention", "nutrition", "patient information"] },
+  { match: /\b(bezpieczenstwo|ostrzezenie|dom|codzienny|zycie codzienne|porada|sprzatanie|recykling|food safety|everyday life)\b/, terms: ["safety", "guidance", "everyday", "household", "food safety"] },
   { match: /\b(polska|w polsce)\b/, terms: ["poland", "polska", "national"] }
 ];
 
@@ -1016,11 +1075,17 @@ export function selectCrawlerSources(question) {
   const education = has(/\b(szkoła|szkolny|lekcja|edukacja|zadanie|egzamin|matura|podstawa programowa|education|school|lesson|homework|study|learn|exam|educacion|escuela|leccion|devoir|ecole|education|schule|unterricht|lernen|aufgabe|scuola|lezione|istruzione|escola|licao|educacao)\b/);
   const officialPoland = has(/\b(gov|urzad|ministerstwo|ustawa|prawo|przepisy|wniosek|swiadczenie|podatki|sejm|senat)\b/);
   const PolandFocus = has(/\b(w polsce|polska|polski|polskie|polskich)\b/);
+  const recipes = has(/\b(przepis|przepisy|gotowanie|pieczenie|skladniki|obiad|sniadanie|recipe|recipes|cooking|baking|ingredients)\b/);
+  const health = has(/\b(zdrowie|zdrowotny|profilaktyka|odzywianie|dieta|pacjent|health|nutrition|wellness)\b/);
+  const daily = has(/\b(bezpieczenstwo|ostrzezenie|codzienny|zycie codzienne|porada|sprzatanie|recykling|food safety|everyday life)\b/);
 
   let categories;
   if (sports) categories = ["sport"];
   else if (news && PolandFocus && officialPoland) categories = ["news", "poland"];
   else if (news) categories = ["news"];
+  else if (recipes) categories = ["recipes", "daily"];
+  else if (health) categories = ["health", "science", "education"];
+  else if (daily) categories = ["daily", "poland", "general"];
   else if (astronomy) categories = ["science", "general"];
   else if (science) categories = ["education", "science", "general"];
   else if (education) categories = ["education", "general"];
@@ -1535,8 +1600,18 @@ function summarizeResultText(result, terms) {
     score: scoreCrawlerText(text, terms) + Math.min(text.length / 350, 1.5)
   })).sort((a, b) => b.score - a.score);
   const text = ranked[0]?.text || cleanDisplayText(result.description || raw, 600);
-  const sentences = text.match(/[^.!?]+[.!?]?/g) || [text];
-  return sentences.slice(0, 2).join(" ").replace(/\s+/g, " ").trim().slice(0, 600);
+  const sentences = (text.match(/[^.!?]+[.!?]+|[^.!?]+$/gu) || [text])
+    .map(value => cleanDisplayText(value, 420))
+    .filter(value => value.length >= 55);
+  const best = sentences
+    .map(sentence => ({
+      sentence,
+      score: scoreCrawlerText(sentence, terms) + Math.min(sentence.length / 260, 1)
+    }))
+    .sort((a, b) => b.score - a.score)[0]?.sentence || cleanDisplayText(text, 360);
+  if (best.length <= 360) return best;
+  const compact = best.slice(0, 357).replace(/\s+\S*$/, "").trim();
+  return compact ? compact + "…" : best.slice(0, 357) + "…";
 }
 
 export function buildResearchSummary(question, results, terms) {
@@ -1599,8 +1674,16 @@ export function buildResearchSummary(question, results, terms) {
     const date = result.date ? " (" + cleanDisplayText(result.date, 40) + ")" : "";
     return "**" + title + "** — " + summary + date;
   });
+  const sources = selected.map(({ result }) => {
+    const url = safeSourceUrl(result.url);
+    if (!url) return "";
+    const label = cleanDisplayText(result.source || new URL(url).hostname, 100) || new URL(url).hostname;
+    return `- [${label}](${url})`;
+  }).filter(Boolean);
   const localized = leads[language] || leads.en;
-  return localized[newsMode ? "news" : "general"] + "\n\n" + paragraphs.join("\n\n");
+  const sourceHeading = getResearchLabels(language).sources || "Sources for further reading";
+  const sourceSection = sources.length ? `\n\n### ${sourceHeading}\n${sources.join("\n")}` : "";
+  return localized[newsMode ? "news" : "general"] + "\n\n" + paragraphs.join("\n\n") + sourceSection;
 }
 
 function isBarcaFixtureQuestion(question) {
@@ -1645,7 +1728,9 @@ async function searchAllSources(question) {
   }
 
   const isNewsRequest = /\b(wiadomosci|aktualnosci|wydarzenia|co sie dzieje|co sie wydarzylo|co nowego|na swiecie|ze swiata|najnowsz|podsumuj|w polsce)\b/.test(normalizedQuestion);
-  let rankedResults = uniqueResults;
+  // Wyniki pokazujemy z jawnie skonfigurowanych, mocnych źródeł. Wikipedie
+  // pozostają pomocniczym materiałem do odkrywania pojęć, nie podstawą odpowiedzi.
+  let rankedResults = uniqueResults.filter(result => (result.sourceTrust || 0) >= 8);
   if (isNewsRequest) {
     rankedResults = uniqueResults.filter(result => result.category === "news" && result.publishedAt);
     rankedResults.sort((a, b) => (b.publishedAt - a.publishedAt) || (b.score - a.score));
@@ -1814,6 +1899,16 @@ function hasUnsupportedMedia(body) {
   return hasMedia(body);
 }
 
+function getSupportedImageAttachment(body) {
+  const image = body && typeof body === "object" && body.image;
+  if (!image || typeof image !== "object" || Array.isArray(image)) return null;
+  const mimeType = String(image.mimeType || image.type || "").toLowerCase();
+  const data = image.data;
+  if (!new Set(["image/jpeg", "image/png", "image/webp"]).has(mimeType)) return null;
+  if (typeof data !== "string" || data.length > 150_000 || !/^[a-z0-9+/]*={0,2}$/i.test(data)) return null;
+  return { mimeType, data };
+}
+
 // ---------------------------------------------------------------------------
 
 function corsHeaders(origin) {
@@ -1873,6 +1968,13 @@ export default async function handler(request) {
       tooLarge ? 413 : 400,
       origin
     );
+  }
+
+  const imageAttachment = getSupportedImageAttachment(body);
+  if (imageAttachment) {
+    return jsonResponse({
+      answer: getMediaMessage(detectQuestionLanguage(body.message || ""), "read")
+    }, 200, origin);
   }
 
   if (body && hasUnsupportedMedia(body)) {

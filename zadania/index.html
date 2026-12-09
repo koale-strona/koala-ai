@@ -571,10 +571,24 @@ footer {
 }
 
 .ai-input-area textarea {
+  flex: 1;
+  min-width: 0;
   height: 60px;
   margin: 0;
   resize: none;
 }
+
+.ai-attach-control { display:flex; flex-direction:column; gap:7px; min-width:150px; }
+.ai-attach-button { min-height:60px; padding:10px 12px; border:1px solid #475569; border-radius:12px; background:#172438; color:#e2e8f0; font:inherit; font-weight:700; cursor:pointer; }
+.ai-attach-button:hover { background:#253852; }
+.ai-attach-note { max-width:190px; color:#94a3b8; font-size:11px; line-height:1.35; }
+.ai-file-input { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; clip-path:inset(50%); }
+.ai-image-preview { display:flex; align-items:center; gap:8px; max-width:180px; }
+.ai-image-preview img { width:56px; height:56px; object-fit:cover; border-radius:9px; border:1px solid #64748b; }
+.ai-image-preview button { border:0; background:transparent; color:#fecaca; cursor:pointer; font:inherit; font-size:12px; }
+.ai-message-image { display:block; max-width:min(320px,75vw); max-height:260px; margin-top:9px; border-radius:12px; border:1px solid #475569; object-fit:contain; background:#fff; }
+.ai-generated-image { display:block; max-width:min(520px,78vw); width:100%; margin-top:10px; border-radius:12px; border:1px solid #475569; background:#f4f8ff; }
+.ai-generated-download { display:inline-block; margin-top:8px; color:#bfdbfe; font-size:13px; }
 
 .ai-send {
   min-width: 100px;
@@ -607,6 +621,10 @@ footer {
   .ai-input-area {
     flex-direction: column;
   }
+
+  .ai-attach-control { width:100%; }
+  .ai-attach-note { max-width:none; }
+  .ai-attach-button { min-height:48px; }
 
   .ai-send {
     width: 100%;
@@ -930,32 +948,9 @@ footer {
 .material-photo-preview:empty{display:none}
 </style>
 
-<style>
-.auth-transition{position:fixed;inset:0;z-index:1000000;display:none;align-items:center;justify-content:center;padding:24px;background:#090d15;color:#f8fafc;font-family:system-ui,-apple-system,Segoe UI,sans-serif;text-align:center}
-.auth-transition-card{min-width:240px;padding:28px 34px;border:1px solid #34445b;border-radius:20px;background:#172438;box-shadow:0 20px 60px #0008}
-.auth-spinner{width:42px;height:42px;margin:0 auto 18px;border:4px solid #3b4c63;border-top-color:#86efac;border-radius:50%;animation:authSpin .8s linear infinite}
-.auth-check{display:none;width:46px;height:46px;margin:0 auto 14px;border-radius:50%;background:#34d399;color:#062418;font-size:30px;font-weight:900;line-height:46px}
-.auth-transition p{margin:0;font-size:20px;font-weight:750}
-.auth-back{display:none;margin:18px auto 0;width:42px;height:42px;border:1px solid #64748b;border-radius:50%;background:#26364c;color:#fff;font-size:24px;font-weight:800;line-height:40px;text-align:center;text-decoration:none;cursor:pointer;pointer-events:auto;position:relative;z-index:2}
-.auth-back:hover{background:#3b4c63}
-@keyframes authSpin{to{transform:rotate(360deg)}}
-html.auth-pending #authTransition{display:flex!important}
-html.auth-pending body>*:not(#authTransition){visibility:hidden!important}
-html.auth-failed #authTransition{display:flex!important}
-html.auth-failed body>*:not(#authTransition){visibility:hidden!important}
-</style>
-<script>try{if(new URLSearchParams(location.hash.slice(1)).has("koale_auth")){document.documentElement.classList.add("auth-pending");window.__koaleAuthWatchdog=setTimeout(function(){var root=document.documentElement;root.classList.remove("auth-pending");root.classList.add("auth-failed");var spinner=document.getElementById("authSpinner"),check=document.getElementById("authCheck"),text=document.getElementById("authTransitionText"),back=document.getElementById("authBackButton"),login=document.getElementById("loginScreen"),status=document.getElementById("loginStatus");if(spinner)spinner.style.display="none";if(check){check.style.display="block";check.textContent="×";check.style.background="#ef4444";check.style.color="#fff"}if(text)text.textContent="Logowanie trwa zbyt długo";if(back)back.style.display="block";if(login)login.classList.remove("hidden");if(status)status.textContent="Nie udało się potwierdzić logowania. Kliknij ×, aby wrócić do Koale."},20000)}}catch(e){}</script>
 </head>
 
 <body>
-<div id="authTransition" class="auth-transition" role="status" aria-live="polite">
-  <div class="auth-transition-card">
-    <div id="authSpinner" class="auth-spinner"></div>
-    <div id="authCheck" class="auth-check">✓</div>
-    <p id="authTransitionText">Logowanie...</p>
-    <a id="authBackButton" class="auth-back" href="https://koale.netlify.app/" aria-label="Wróć do Koale" title="Wróć do Koale">×</a>
-  </div>
-</div>
 
 <!-- ============================= -->
 <!-- LOGOWANIE -->
@@ -1120,7 +1115,6 @@ html.auth-failed body>*:not(#authTransition){visibility:hidden!important}
 
   <div id="userArea" class="user-area hidden">
     <div id="userInfo" class="user-info"></div>
-    <button type="button" id="backToHubButton" class="logout-btn" onclick="returnToKoaleHub()">⬅️ Wróć do Koale</button>
     <button type="button" id="maintenanceButton" class="logout-btn hidden" onclick="showMaintenancePage()">🔧 Przerwa techniczna</button>
     <button class="logout-btn" onclick="logout()">🚪 Wyloguj</button>
   </div>
@@ -1627,11 +1621,12 @@ html.auth-failed body>*:not(#authTransition){visibility:hidden!important}
       <button type="button" class="button secondary" onclick="setKoalaPrompt('Zrób quiz z tego tekstu: ')">🧩 Quiz z tekstu</button>
       <button type="button" class="button secondary" onclick="setKoalaPrompt('Ułóż mi 15-minutowy plan nauki na temat: ')">🗓️ Plan nauki</button>
       <button type="button" class="button secondary" onclick="setKoalaPrompt('Przepytaj mnie z tematu: ')">✅ Sprawdź mnie</button>
-      <button type="button" class="button secondary" onclick="setKoalaPrompt('Wyszukaj w internecie wiarygodne materiały edukacyjne na temat: ')">🌐 Znajdź źródła online</button>
+      <button type="button" class="button secondary" onclick="setKoalaPrompt('Wyszukaj w internecie zaufane informacje na temat: ')">🌐 Szukaj w sieci</button>
+      <button type="button" class="button secondary" onclick="setKoalaPrompt('Narysuj szkolny schemat: ')">🎨 Narysuj schemat</button>
       <button type="button" id="koalaTeacherPrompt" class="button secondary hidden" onclick="setKoalaPrompt('NAUCZYCIEL: Przygotuj scenariusz lekcji i mini-kartkówkę z tematu: ')">🎓 Narzędzia nauczyciela</button>
     </div>
 
-    <p class="ai-learning-note">Koala odpowiada własnym silnikiem i bazą wiedzy. Nie korzysta z zewnętrznego modelu AI; w razie potrzeby może szukać materiałów w wybranych źródłach edukacyjnych.</p>
+    <p class="ai-learning-note">Koala korzysta z własnej bazy i reguł. Szuka publicznych informacji w zaufanych źródłach naukowych, urzędowych, informacyjnych i praktycznych; nie używa zewnętrznego modelu AI.</p>
 
     <div
       id="aiMessages"
@@ -1653,6 +1648,13 @@ html.auth-failed body>*:not(#authTransition){visibility:hidden!important}
         placeholder="Napisz temat lub wklej zadanie, które chcesz zrozumieć…"
         onkeydown="handleAIKey(event)"
       ></textarea>
+
+      <div class="ai-attach-control">
+        <input id="koalaImageInput" class="ai-file-input" type="file" accept="image/jpeg,image/png,image/webp" onchange="handleKoalaImageSelection(event)">
+        <button type="button" class="ai-attach-button" onclick="document.getElementById('koalaImageInput').click()">📎 Dodaj zdjęcie</button>
+        <span class="ai-attach-note">JPG, PNG lub WebP. Koala nie odczytuje jeszcze treści zdjęcia.</span>
+        <div id="koalaImagePreview" class="ai-image-preview hidden"></div>
+      </div>
 
   <button
     class="button ai-send"
@@ -1717,7 +1719,9 @@ const GOOGLE_SHEETS_URL = "https://script.google.com/macros/s/AKfycbzDcUrRptgsCj
 
   Domyślnie zostawiamy pusty.
 */
-const KOALA_API_URL = "https://koale.netlify.app/.netlify/functions/koala";
+const KOALA_API_URL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+  ? location.origin + "/.netlify/functions/koala"
+  : "https://koale.netlify.app/.netlify/functions/koala";
 
 
 /* =========================================================
@@ -2322,20 +2326,20 @@ function useGuest() {
 
 }
 
-function backToLogin() {
-  if (window.parent !== window) { try { parent.postMessage({type:"koale-auth-required"}, location.origin); } catch (e) {} return; }
-  const token = maintenanceToken();
-  const finish = () => {
-    sessionStorage.removeItem("koale_session");
-    localStorage.removeItem("koale_remembered_session");
-    sessionStorage.removeItem("koale_apps_script_token");
+function finishStandaloneLogout() {
+  sessionStorage.removeItem("koale_session");
+  localStorage.removeItem("koale_remembered_session");
+  sessionStorage.removeItem("koale_apps_script_token");
   sessionStorage.removeItem("koale_firebase_refresh_token");
-    localStorage.removeItem("koale_apps_script_token");
+  localStorage.removeItem("koale_apps_script_token");
   localStorage.removeItem("koale_firebase_refresh_token");
-    window.location.replace("https://koale.netlify.app/");
-  };
-  if (token) maintenanceJsonp({action:"logout",token:token}, finish);
-  else finish();
+  window.location.reload();
+}
+
+function backToLogin() {
+  const token = maintenanceToken();
+  if (token) maintenanceJsonp({action:"logout",token}, finishStandaloneLogout);
+  else finishStandaloneLogout();
 }
 
 
@@ -2344,19 +2348,9 @@ function backToLogin() {
    ========================================================= */
 
 function logout() {
-  if (window.parent !== window) { try { parent.postMessage({type:"koale-logout-request"}, location.origin); } catch (e) {} return; }
   const token = maintenanceToken();
-  const finish = () => {
-    sessionStorage.removeItem("koale_session");
-    localStorage.removeItem("koale_remembered_session");
-    sessionStorage.removeItem("koale_apps_script_token");
-  sessionStorage.removeItem("koale_firebase_refresh_token");
-    localStorage.removeItem("koale_apps_script_token");
-  localStorage.removeItem("koale_firebase_refresh_token");
-    window.location.replace("https://koale.netlify.app/");
-  };
-  if (token) maintenanceJsonp({action:"logout",token:token}, finish);
-  else finish();
+  if (token) maintenanceJsonp({action:"logout",token}, finishStandaloneLogout);
+  else finishStandaloneLogout();
 }
 
 
@@ -4816,6 +4810,133 @@ function addAIMessage(
 
 }
 
+let koalaPendingImage = null;
+
+function blobAsDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Nie udało się odczytać zdjęcia."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function canvasAsJpeg(canvas, quality) {
+  return new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
+}
+
+async function handleKoalaImageSelection(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const preview = document.getElementById("koalaImagePreview");
+  if (file.size > 8 * 1024 * 1024) {
+    addAIMessage("Zdjęcie jest za duże. Wybierz plik mniejszy niż 8 MB.", "bot");
+    event.target.value = "";
+    return;
+  }
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    addAIMessage("Wybierz zdjęcie JPG, PNG albo WebP.", "bot");
+    event.target.value = "";
+    return;
+  }
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext("2d", { alpha: false }).drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+
+    let quality = 0.82;
+    let compressed = await canvasAsJpeg(canvas, quality);
+    while (compressed && compressed.size > 105 * 1024 && quality > 0.48) {
+      quality -= 0.1;
+      compressed = await canvasAsJpeg(canvas, quality);
+    }
+    if (!compressed || compressed.size > 110 * 1024) {
+      throw new Error("Nie udało się zmniejszyć zdjęcia do bezpiecznego rozmiaru. Wybierz mniejszy plik.");
+    }
+
+    const dataUrl = await blobAsDataUrl(compressed);
+    koalaPendingImage = {
+      mimeType: "image/jpeg",
+      data: dataUrl.split(",")[1] || "",
+      previewUrl: dataUrl
+    };
+    if (preview) {
+      preview.replaceChildren();
+      const image = document.createElement("img");
+      image.src = dataUrl;
+      image.alt = "Podgląd załączonego zdjęcia";
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Usuń zdjęcie";
+      remove.onclick = clearKoalaImageSelection;
+      preview.append(image, remove);
+      preview.classList.remove("hidden");
+    }
+  } catch (error) {
+    koalaPendingImage = null;
+    if (preview) preview.classList.add("hidden");
+    addAIMessage(error?.message || "Nie udało się przygotować zdjęcia.", "bot");
+  } finally {
+    event.target.value = "";
+  }
+}
+
+function clearKoalaImageSelection() {
+  koalaPendingImage = null;
+  const preview = document.getElementById("koalaImagePreview");
+  const input = document.getElementById("koalaImageInput");
+  if (preview) {
+    preview.replaceChildren();
+    preview.classList.add("hidden");
+  }
+  if (input) input.value = "";
+}
+
+function addKoalaImageMessage(text, imageUrl) {
+  const messages = document.getElementById("aiMessages");
+  if (!messages) return;
+  const message = document.createElement("div");
+  message.className = "ai-message user";
+  message.textContent = text;
+  const image = document.createElement("img");
+  image.className = "ai-message-image";
+  image.src = imageUrl;
+  image.alt = "Zdjęcie dodane do wiadomości";
+  message.appendChild(image);
+  messages.appendChild(message);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function addKoalaGeneratedImage(generatedImage) {
+  const svg = String(generatedImage?.svg || "");
+  if (!svg.startsWith("<svg ") || svg.length > 30000
+      || /<(?:script|foreignObject|image|iframe|object|embed)\b|\bon\w+\s*=|(?:href|src)\s*=\s*["']https?:/i.test(svg)) {
+    addAIMessage("🐨 Nie mogę wyświetlić tego pliku graficznego, bo nie spełnia zasad bezpiecznego formatu.", "bot");
+    return;
+  }
+  const messages = document.getElementById("aiMessages");
+  if (!messages) return;
+  const message = document.createElement("div");
+  message.className = "ai-message bot";
+  const image = document.createElement("img");
+  image.className = "ai-generated-image";
+  image.alt = String(generatedImage.alt || generatedImage.title || "Schemat edukacyjny Koali").slice(0, 240);
+  const imageUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  image.src = imageUrl;
+  const download = document.createElement("a");
+  download.className = "ai-generated-download";
+  download.href = imageUrl;
+  download.download = "koala-schemat-edukacyjny.svg";
+  download.textContent = "Pobierz schemat SVG";
+  message.append(image, download);
+  messages.appendChild(message);
+  messages.scrollTop = messages.scrollHeight;
+}
+
 function cleanKoalaAnswerForDisplay(answer) {
   return String(answer ?? "")
     .replace(/^[ \t]*\\?#{1,6}[ \t]*/gm, "")
@@ -4864,18 +4985,16 @@ if (!input) {
 }
 
 
-const question =
-  input.value.trim();
-
+const imagePayload = koalaPendingImage;
+const question = input.value.trim() || (imagePayload ? "Pomóż mi zrozumieć zadanie ze zdjęcia." : "");
 if (!question) return;
 
-addAIMessage(
-  question,
-  "user"
-);
+if (imagePayload) addKoalaImageMessage(question, imagePayload.previewUrl);
+else addAIMessage(question, "user");
 
 
   input.value = "";
+  clearKoalaImageSelection();
 
 
   /*
@@ -4918,7 +5037,10 @@ const response =
       signal: controller.signal,
       body: JSON.stringify({
         message: question,
-        history: koalaHistory,
+        history: imagePayload
+          ? koalaHistory.slice(-4).map(item => ({ role: item.role, text: String(item.text || "").slice(0, 350) }))
+          : koalaHistory,
+        ...(imagePayload ? { image: { mimeType: imagePayload.mimeType, data: imagePayload.data } } : {}),
         ...(role === "nauczyciel" && currentUser && isKoalaTeacherTask(question) ? {
           sessionToken: maintenanceToken(),
           userName: currentUser.name
@@ -4974,6 +5096,7 @@ koalaHistory = koalaHistory.slice(-24);
 
 const cleanAnswer = cleanKoalaAnswerForDisplay(answer);
 addAIMessage(cleanAnswer, "bot");
+if (result.generatedImage) addKoalaGeneratedImage(result.generatedImage);
 
 
   } catch (error) {
@@ -5143,35 +5266,6 @@ function renderAll() {
    START
    ========================================================= */
 
-function finishPortalHandoff(success) {
-  const root = document.documentElement;
-  if (success && window.__koaleAuthWatchdog) { clearTimeout(window.__koaleAuthWatchdog); window.__koaleAuthWatchdog = null; }
-  if (success) root.classList.remove("auth-failed");
-  if (!root.classList.contains("auth-pending") && !root.classList.contains("auth-failed")) return;
-  const spinner = document.getElementById("authSpinner");
-  const check = document.getElementById("authCheck");
-  const text = document.getElementById("authTransitionText");
-  if (spinner) spinner.style.display = success ? "none" : "none";
-  if (check) {
-    check.style.display = "block";
-    check.textContent = success ? "✓" : "!";
-    if (!success) { check.style.background = "#fbbf24"; check.style.color = "#422006"; }
-  }
-  if (text) text.textContent = success ? "Zalogowano" : "Nie udało się zalogować";
-  window.setTimeout(() => root.classList.remove("auth-pending"), success ? 700 : 1000);
-}
-
-function returnToKoaleHub() {
-  const hubOrigin = "https://koale.netlify.app";
-  try {
-    if (document.referrer && new URL(document.referrer).origin === hubOrigin && history.length > 1) {
-      history.back();
-      return;
-    }
-  } catch (error) {}
-  location.href = hubOrigin + "/";
-}
-
 async function renderAccounts() {
   const list = document.getElementById("accountsList");
   if (!list || role !== "sadmin") return;
@@ -5213,63 +5307,31 @@ async function saveAccountProfile(index) {
 document.getElementById("accountCreateForm")?.addEventListener("submit",createAccount);
 
 async function start() {
-  let receivedHandoff = false;
-  const params = new URLSearchParams(location.hash.slice(1));
-  const handoffText = params.get("koale_auth");
-  if (handoffText) {
-    try {
-      const handoff = JSON.parse(handoffText);
-      if (handoff && handoff.token && handoff.user && handoff.user.name && handoff.user.role) {
-        const user = {name:String(handoff.user.name),role:String(handoff.user.role),class:String(handoff.user.class || "6")};
-        sessionStorage.setItem("koale_session", JSON.stringify(user));
-        sessionStorage.setItem("koale_apps_script_token", String(handoff.token));
-        if (handoff.refreshToken) sessionStorage.setItem("koale_firebase_refresh_token", String(handoff.refreshToken));
-        receivedHandoff = true;
-      }
-    } catch (e) {}
-    history.replaceState(null, "", location.pathname + location.search);
-  }
-
   loadLocal();
   role = "guest";
   currentUser = null;
   const loginScreen = document.getElementById("loginScreen");
-
-  if (!receivedHandoff) {
-    document.documentElement.classList.remove("auth-pending");
-    loginScreen?.classList.remove("hidden");
-    updateAccess();
-    renderAll();
-    startChatRefresh();
-    return;
-  }
-
-  loginScreen?.classList.add("hidden");
-  updateAccess();
-  renderAll();
-
-  const savedToken = sessionStorage.getItem("koale_apps_script_token") || localStorage.getItem("koale_apps_script_token");
-  const savedSession = sessionStorage.getItem("koale_session") || localStorage.getItem("koale_remembered_session");
-  let restored = false;
-
+  document.documentElement.classList.remove("auth-pending", "auth-failed");
+  const savedToken = sessionStorage.getItem("koale_apps_script_token") || localStorage.getItem("koale_apps_script_token") || "";
+  const savedSession = sessionStorage.getItem("koale_session") || localStorage.getItem("koale_remembered_session") || "";
   if (savedToken && savedSession) {
-    setSync("⏳ Sprawdzam sesję z portalu...");
+    loginScreen?.classList.add("hidden");
+    updateAccess();
+    setSync("⏳ Sprawdzam zapisaną sesję...");
     await syncFromSheets(savedToken);
-    if (usersLoaded) restored = restoreRememberedSession();
+    const restored = usersLoaded && restoreRememberedSession();
+    if (restored) {
+      renderAll();
+      startChatRefresh();
+      pollMaintenanceState();
+      return;
+    }
+    sessionStorage.removeItem("koale_session");
+    localStorage.removeItem("koale_remembered_session");
   }
-
-  renderAll();
-  if (restored) {
-    finishPortalHandoff(true);
-    startChatRefresh();
-    pollMaintenanceState();
-    return;
-  }
-
   loginScreen?.classList.remove("hidden");
   updateAccess();
-  setStatus("loginStatus", usersLoaded ? "Sesja portalu wygasła. Zaloguj się tutaj ponownie." : "Nie udało się potwierdzić sesji w Google Sheets. Zaloguj się ponownie lub wróć do huba.", true);
-  finishPortalHandoff(false);
+  renderAll();
   startChatRefresh();
 }
 
@@ -5308,7 +5370,7 @@ document.addEventListener(
 .banned-page{position:fixed;inset:0;z-index:999999;background:#111827;display:flex;align-items:center;justify-content:center;padding:20px;color:#f9fafb;font-family:inherit}
 .banned-card{width:min(520px,100%);text-align:center;background:#1f2937;border:1px solid #4b5563;border-radius:20px;padding:32px 24px;box-shadow:0 20px 70px #0008}
 .banned-icon{font-size:56px;margin-bottom:12px}.banned-card h1{font-size:clamp(24px,5vw,34px);margin:0 0 14px}.banned-card p{line-height:1.5}.banned-note{color:#d1d5db;font-size:14px;margin-bottom:24px}
-/* Logowanie odbywa się w hubie Koale. */ .login-screen{display:none!important}</style>
+/* Koale-Zadania ma własny ekran logowania. */</style>
 <script>
 function showBannedPage(expiresAt){
   const page=document.getElementById('bannedPage');
