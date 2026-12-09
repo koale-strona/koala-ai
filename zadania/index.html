@@ -956,7 +956,7 @@ footer {
 <!-- LOGOWANIE -->
 <!-- ============================= -->
 
-<div id="loginScreen" class="login-screen">
+<div id="loginScreen" class="login-screen hidden">
 
   <div class="login-panel">
 
@@ -1030,7 +1030,7 @@ footer {
       <b>SuperAdministrator (Sadmin)</b> — pełny dostęp<br>
       <b>Administrator</b> — dostęp administracyjny<br>
       <b>Uczeń</b> — dostęp do materiałów i Koala.ai<br>
-      <b>Gość</b> — tylko zadania<br>
+      <b>Gość</b> — zadania, plan i Koala.ai<br>
       Konta są pobierane z Firebase.
     </div>
 
@@ -1118,7 +1118,7 @@ footer {
     <button type="button" id="maintenanceButton" class="logout-btn hidden" onclick="showMaintenancePage()">🔧 Przerwa techniczna</button>
     <button class="logout-btn" onclick="logout()">🚪 Wyloguj</button>
   </div>
-  <button type="button" id="guestBackLogin" class="logout-btn hidden" onclick="backToLogin()">🔐 Wróć do logowania</button>
+  <button type="button" id="guestBackLogin" class="logout-btn hidden" onclick="backToLogin()">🔐 Logowanie personelu</button>
 
 </header>
 
@@ -1715,6 +1715,9 @@ const KOALA_API_URLS = [...new Set([
   location.origin && location.origin !== "null"
     ? location.origin + "/.netlify/functions/koala"
     : "",
+  location.origin && location.origin !== "null"
+    ? location.origin + "/api/koala"
+    : "",
   "https://koale.netlify.app/.netlify/functions/koala"
 ].filter(Boolean))];
 const KOALA_API_URL = KOALA_API_URLS[0] || "";
@@ -1877,7 +1880,7 @@ function showPage(page, button) {
     updateChatUnreadDot();
   }
 
-  if (role === "guest" && page !== "zadania" && page !== "plan") {
+  if (role === "guest" && page !== "zadania" && page !== "plan" && page !== "koala") {
     setStatus(
       "loginStatus",
       "🔒 Ta sekcja wymaga zalogowania."
@@ -2317,7 +2320,7 @@ function useGuest() {
   );
 
   setSync(
-    "👀 Korzystasz bez konta. Dostępne są tylko zadania i plan."
+    "👀 Możesz korzystać z zadań, planu i Koala.ai bez logowania."
   );
 
 }
@@ -2484,7 +2487,7 @@ function updateAccess() {
 
     navOdpowiedzi.classList.add("hidden");
     navNotatki.classList.add("hidden");
-    navKoala.classList.add("hidden");
+    navKoala.classList.remove("hidden");
     navChat.classList.add("hidden");
     navBug.classList.add("hidden");
 
@@ -5357,7 +5360,7 @@ async function start() {
     sessionStorage.removeItem("koale_session");
     localStorage.removeItem("koale_remembered_session");
   }
-  loginScreen?.classList.remove("hidden");
+  loginScreen?.classList.add("hidden");
   updateAccess();
   renderAll();
   startChatRefresh();

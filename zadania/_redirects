@@ -1,0 +1,2 @@
+# Keep Koala's backend request same-origin; Netlify proxies to its own function host.
+/api/koala https://koale.netlify.app/.netlify/functions/koala 200
