@@ -5,6 +5,7 @@ import { solveSchoolProblem } from "./reasoning.mjs";
 import { generateEducationalMedia } from "./media-generator.mjs";
 import { getBlockedContentReason, getContentBlockMessage } from "./content-safety.mjs";
 import { getKnowledgeSearchPhrases, understandQuestion } from "./question-understanding.mjs";
+import { answerDictionaryQuestion } from "./dictionaries.mjs";
 
 /*
  * Koala.ai v7 — Brain — lokalny, edukacyjny silnik regułowy z kontekstem i dodatkową wiedzą historyczną.
@@ -1034,6 +1035,9 @@ export function answerQuestion(question, history = []) {
       if (generatedMedia) return generatedMedia;
       return getMediaMessage(detectQuestionLanguage(text), "generate");
     }
+
+    const dictionaryAnswer = answerDictionaryQuestion(text);
+    if (dictionaryAnswer) return dictionaryAnswer;
 
     // Krótkie rozmowy nigdy nie uruchamiają wyszukiwarki.
     if (isGreetingMessage(text)) {
