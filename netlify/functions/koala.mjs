@@ -1815,7 +1815,12 @@ function getNoSearchResultMessage(message, localUnknown) {
     return "🐨 Nie udało mi się znaleźć pasujących materiałów w witrynach, które Koala ma obecnie skonfigurowane.\n\nMożliwe przyczyny:\n• witryna nie pozwala robotom pobierać treści;\n• strona ładuje informacje dopiero przez JavaScript;\n• mapa witryny nie zawiera szukanej podstrony;\n• dostępne witryny nie obejmują jeszcze tego tematu.\n\nMożesz wkleić adres strony lub materiał, a pomogę go przeanalizować.";
   }
 
-  return "\n\n🐨 Nie udało mi się znaleźć dodatkowych materiałów w skonfigurowanych witrynach.";
+  if (asksToVerifyOnline(message)) {
+    return "🐨 Nie znalazłam dodatkowych materiałów w skonfigurowanych witrynach. Odpowiedź powyżej pochodzi z mojej lokalnej bazy wiedzy.";
+  }
+
+  // Nie doklejaj komunikatu o wyszukiwaniu do zwykłej odpowiedzi edukacyjnej.
+  return "";
 }
 
 // ---------------------------------------------------------------------------
@@ -2052,7 +2057,7 @@ export default async function handler(request) {
     if (webFirst && !firstInternetAnswer) {
       const fallbackNote = getNoSearchResultMessage(message, localUnknown).trim();
       if (localUnknown) finalAnswer = fallbackNote;
-      else finalAnswer += `\\n\\n${fallbackNote}`;
+      else if (fallbackNote) finalAnswer += `\n\n${fallbackNote}`;
     }
     const route = classifyQuestion(message, finalAnswer, history);
     const onlineSearch = !webFirst && shouldSearchOnline(message, finalAnswer, history);
@@ -2069,7 +2074,7 @@ export default async function handler(request) {
       } else {
         const noResult = getNoSearchResultMessage(message, localUnknown).trim();
         if (searchIsPrimary) finalAnswer = noResult;
-        else finalAnswer += `\n\n${noResult}`;
+        else if (noResult) finalAnswer += `\n\n${noResult}`;
       }
     }
 
