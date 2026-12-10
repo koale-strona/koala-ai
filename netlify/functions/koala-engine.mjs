@@ -613,13 +613,13 @@ function cleanMathExpression(input) {
     .trim();
 
   expression = expression
-    .replace(/^(a\s+)?(ile to(?: jest)?|ile jest|oblicz|policz(?: mi)?|rozwiaz(?: mi)?|wynik)\s+/, "")
+    .replace(/^(a\s+)?(ile to(?: jest)?|ile jest|ile wynosi|jaki jest wynik|oblicz|policz(?: mi)?|rozwiaz(?: mi)?|wynik)\s+/, "")
     .replace(/[?!=]+$/g, "")
     .replace(/(\d),(\d)/g, "$1.$2")
-    .replace(/\b(pomnozone przez|mnozone przez|razy)\b/g, "*")
-    .replace(/\b(plus|dodac)\b/g, "+")
-    .replace(/\b(minus|odjac)\b/g, "-")
-    .replace(/\b(podzielone przez|dzielone przez|podzielic przez|podziel przez)\b/g, "/")
+    .replace(/\b(pomnozone przez|pomnozyc przez|mnozone przez|mnozyc przez|razy)\b/g, "*")
+    .replace(/\b(plus|dodac|dodaj)\b/g, "+")
+    .replace(/\b(minus|odjac|odejmij)\b/g, "-")
+    .replace(/\b(podzielone (?:przez|na)|dzielone (?:przez|na)|podzielic (?:przez|na)|podziel (?:przez|na)|dzielic (?:przez|na)|dziel (?:przez|na))\b/g, "/")
     .replace(/\b(do potegi|podniesione do potegi)\b/g, "^")
     .replace(/[×x]/g, "*")
     .replace(/÷/g, "/")
@@ -927,7 +927,14 @@ function calculate(input) {
   try {
     const result = addition();
     if (index !== tokens.length || !Number.isFinite(result)) return null;
-    return `## 🐨 Wynik: ${formatNumber(result)}\n\n**Kolejność działań:**\n1. Nawiasy.\n2. Potęgi.\n3. Mnożenie i dzielenie.\n4. Dodawanie i odejmowanie.`;
+    const shownExpression = expression
+      .replace(/\*/g, " × ")
+      .replace(/\//g, " ÷ ")
+      .replace(/\+/g, " + ")
+      .replace(/-/g, " − ")
+      .replace(/\s+/g, " ")
+      .trim();
+    return `## 🐨 Wynik działania\n\n**${shownExpression} = ${formatNumber(result)}**\n\nNajpierw wykonujemy nawiasy i potęgi. Mnożenie z dzieleniem liczymy od lewej do prawej, a potem tak samo dodawanie z odejmowaniem.`;
   } catch (error) {
     if (error.message === "Zero") return "Nie można dzielić przez zero.";
     return null;
