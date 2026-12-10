@@ -452,8 +452,11 @@ function isMediaGenerationRequest(question) {
 
 function isCurrentInformationQuestion(question) {
   const text = normalize(question);
-  return /\b(aktualnie|obecnie|dzisiaj|dzis|jutro|wczoraj|najnowsz\w*|na zywo|teraz|aktualn\w*|ostatnie wiadomosci|co nowego|co wiadomo|co sie dzieje|co sie wydarzylo|ostatnie informacje|ostatnie wydarzenia|na swiecie|w polsce)\b/.test(text)
-    || /\b(mecz\w*|spotkan\w*|terminarz\w*|wynik\w*|pogod\w*|kurs\w* walut|kurs\w* euro|kurs\w* dolara|aktualnosci|wiadomosci)\b/.test(text);
+  const liveTopic = /\b(mecz\w*|spotkan\w*|terminarz\w*|pogod\w*|kurs\w* walut|kurs\w* euro|kurs\w* dolara|wiadomosci|aktualnosci)\b/.test(text)
+    || /\bwynik\w*\s+(?:mecz\w*|spotkan\w*)\b/.test(text);
+  const asksForLatest = /\b(najnowsz\w*|na zywo|ostatnie wiadomosci|co nowego|co wiadomo|ostatnie informacje|ostatnie wydarzenia|na swiecie)\b/.test(text);
+  const mentionsDate = /\b(dzisiaj|dzis|jutro|wczoraj|teraz)\b/.test(text);
+  return asksForLatest || liveTopic || (mentionsDate && liveTopic);
 }
 
 function asksToSearchOnline(question) {
@@ -559,6 +562,9 @@ function isTopicChange(question) {
 function formatKnowledge(item, intent = "normal") {
   if (!item) return null;
   if (intent === "example") return `## 🐨 Przykład: ${item.title}\n\n${item.example}\n\n**Sprawdź, czy rozumiesz:**\n${item.check}`;
+  if (intent === "simple" && item.title === "Mnożenie ułamków") {
+    return `## 🐨 Mnożenie ułamków — spokojnie, krok po kroku\n\nW ułamku **2/3 × 3/5** najpierw mnożymy liczby na górze: **2 × 3 = 6**. Potem mnożymy liczby na dole: **3 × 5 = 15**. Dostajemy **6/15**.\n\nUłamek można skrócić: 6 i 15 dzielą się przez 3, więc **6/15 = 2/5**.\n\n**Odpowiedź: 2/3 × 3/5 = 2/5.**\n\nNie trzeba sprowadzać ułamków do wspólnego mianownika — to zasada przy dodawaniu, nie przy mnożeniu.\n\nSpróbuj teraz: **1/2 × 1/3**. Pomnóż osobno liczby u góry i osobno liczby na dole.`;
+  }
   if (intent === "simple") return `## 🐨 Wyjaśnijmy to prościej\n\n**${item.title}**\n\n${item.short}\n\n**Przykład:**\n${item.example}\n\nCzy teraz jest to bardziej zrozumiałe?`;
   if (intent === "summary") return `## 📝 Krótka notatka — ${item.title}\n\n**Najważniejsze:** ${item.short}\n\n**Warto zapamiętać:** ${item.explanation}\n\n**Przykład:** ${item.example}`;
   if (intent === "why") return `## 🐨 Dlaczego to jest ważne?\n\n${item.related}\n\n**Dokładniej:**\n${item.explanation}`;

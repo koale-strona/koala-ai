@@ -1790,10 +1790,11 @@ function asksToVerifyOnline(message) {
 
 function asksForCurrentInformation(message) {
   const text = normalizeSearchText(message);
-  if (/\b(aktualnie|obecnie|dzisiaj|jutro|wczoraj|najnowszy|najnowsza|najnowsze|na zywo|najblizszy|najblizsza|najblizsze|teraz|co nowego|co wiadomo|co sie dzieje|co sie wydarzylo|ostatnie informacje|aktualnosci|wydarzenia)\b/.test(text)) {
-    return true;
-  }
-  return /\b(mecz|spotkanie|terminarz|wynik meczu|pogoda|kurs walut|kurs euro|kurs dolara)\b/.test(text);
+  const liveTopic = /\b(mecz|spotkanie|terminarz|pogoda|kurs walut|kurs euro|kurs dolara|wiadomosci|aktualnosci)\b/.test(text)
+    || /\bwynik\w*\s+(?:mecz\w*|spotkan\w*)\b/.test(text);
+  const asksForLatest = /\b(najnowsz\w*|na zywo|najblizsz\w*|co nowego|co wiadomo|ostatnie informacje|aktualnosci)\b/.test(text);
+  const mentionsDate = /\b(dzisiaj|dzis|jutro|wczoraj|teraz)\b/.test(text);
+  return asksForLatest || liveTopic || (mentionsDate && liveTopic);
 }
 
 function isUnsupportedLiveDataQuestion(message) {
