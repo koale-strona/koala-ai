@@ -640,6 +640,48 @@ function parseSimpleArithmetic(input) {
   }
 }
 
+function parseLinearSide(side) {
+  const compact = String(side || "").replace(/\s+/g, "");
+  if (!compact) return null;
+  const tokenPattern = /([+-]?)(?:(\d+(?:\.\d+)?)\*?)?x|([+-]?)(\d+(?:\.\d+)?)/gy;
+  let position = 0;
+  let coefficient = 0;
+  let constant = 0;
+  while (position < compact.length) {
+    tokenPattern.lastIndex = position;
+    const match = tokenPattern.exec(compact);
+    if (!match || tokenPattern.lastIndex === position) return null;
+    const sign = (match[1] || match[3]) === "-" ? -1 : 1;
+    if (match[0].toLowerCase().endsWith("x")) coefficient += sign * Number(match[2] || 1);
+    else constant += sign * Number(match[4]);
+    position = tokenPattern.lastIndex;
+  }
+  return Number.isFinite(coefficient) && Number.isFinite(constant) ? { coefficient, constant } : null;
+}
+
+function solveLinearEquation(input) {
+  let equation = normalize(input)
+    .replace(/^(?:prosze\s+)?(?:rozwiaz\w*|solve|oblicz)\s+(?:(?:mi)\s+)?(?:rownanie\s+)?/i, "")
+    .replace(/^rownanie\s+/i, "")
+    .trim();
+  if (!equation.includes("=") || !/\bx\b/i.test(equation)) return null;
+  const sides = equation.split("=");
+  if (sides.length !== 2) return null;
+  const left = parseLinearSide(sides[0]);
+  const right = parseLinearSide(sides[1]);
+  if (!left || !right) return null;
+  const coefficient = left.coefficient - right.coefficient;
+  const value = right.constant - left.constant;
+  const expression = equation.replace(/x/gi, "x");
+  if (Math.abs(coefficient) < 1e-12) {
+    return Math.abs(value) < 1e-12
+      ? `## 🐨 Równanie\n\n**${expression}** jest prawdziwe dla każdej liczby x.`
+      : `## 🐨 Równanie\n\nRównanie **${expression}** nie ma rozwiązania.`;
+  }
+  const result = value / coefficient;
+  return `## 🐨 Rozwiązanie równania\n\n${expression}\n\n1. Przenosimy wyrazy z x na jedną stronę, a liczby na drugą.\n2. Otrzymujemy **${formatNumber(coefficient)}x = ${formatNumber(value)}**.\n3. Dzielimy obie strony przez ${formatNumber(coefficient)}.\n\n**x = ${formatNumber(result)}**`;
+}
+
 function alignRight(value, width) {
   return String(value).padStart(width, " ");
 }
@@ -792,6 +834,9 @@ function calculatePercent(input) {
 }
 
 function calculate(input) {
+  const equation = solveLinearEquation(input);
+  if (equation) return equation;
+
   const expression = cleanMathExpression(input);
   if (!expression || expression.length > MAX_MATH_LENGTH) return null;
 
@@ -804,18 +849,15 @@ function calculate(input) {
     if (operator === "/" && b === 0n) return "Nie można dzielić przez zero.";
     const result = operator === "+" ? a + b : operator === "-" ? a - b : operator === "*" ? a * b : a / b;
     const formattedResult = new Intl.NumberFormat("pl-PL").format(result);
-    const workTitle = operator === "*"
-      ? "Mnożenie pisemne"
-      : operator === "+"
-        ? "Dodawanie pisemne"
-        : operator === "-"
-          ? "Odejmowanie pisemne"
-          : "Dzielenie";
-    const multiplicationNote = operator === "*"
-      ? "Każdy kolejny wiersz pokazuje mnożenie przez jedną cyfrę drugiego czynnika, z odpowiednim przesunięciem miejsca."
-      : "";
+    const symbol = operator === "*" ? "×" : operator === "/" ? "÷" : operator;
+    const equation = operator === "/" && a % b !== 0n
+      ? `${new Intl.NumberFormat("pl-PL").format(a)} ${symbol} ${new Intl.NumberFormat("pl-PL").format(b)} = ${formattedResult} reszty ${new Intl.NumberFormat("pl-PL").format(a % b)}`
+      : `${new Intl.NumberFormat("pl-PL").format(a)} ${symbol} ${new Intl.NumberFormat("pl-PL").format(b)} = ${formattedResult}`;
+    const note = operator === "/" && a % b !== 0n
+      ? "Dzielenie nie jest dokładne; wynik podano z resztą."
+      : "Działanie zostało obliczone dokładnie.";
 
-    return `## 🐨 Wynik działania\n\n**${formattedResult}**\n\n**${workTitle}**\n\n\`\`\`text\n${formatColumnWork(a, b, operator, result)}\n\`\`\`\n\n${multiplicationNote ? `${multiplicationNote}\n\n` : ""}${operator === "/" && a % b !== 0n ? `Dzielenie daje resztę ${a % b}.` : "Działanie zostało wykonane dokładnie."}\n\n_Możesz napisać „wyjaśnij krok po kroku”, aby zobaczyć sposób obliczenia._`;
+    return `## 🐨 Wynik działania\n\n**${equation}**\n\n${note}\n\nMożesz poprosić o rozwiązanie krok po kroku.`;
   }
 
   const tokens = [];
