@@ -3,6 +3,7 @@ import { detectQuestionLanguage, getLanguageStopWords, getMediaMessage, getResea
 import { getBlockedContentReason, getContentBlockMessage } from "./content-safety.mjs";
 import { getExpandedSearchText } from "./question-understanding.mjs";
 import { getUnsafeResearchReason, getResearchSafetyMessage } from "./brain/research-safety.mjs";
+import { getDictionarySearchTerm, isDictionaryQuestion, requestedTarget } from "./dictionaries.mjs";
 
 /*
  * Koala.ai v5 — backend + selektywny crawler artykułów i terminarzy.
@@ -249,6 +250,19 @@ const MULTILINGUAL_WIKIPEDIA_SOURCES = LANGUAGE_PROFILES.map(({ code, label }) =
 }));
 CRAWLER_SOURCES.push(...MULTILINGUAL_WIKIPEDIA_SOURCES);
 
+// Wiktionary editions provide word entries, translations, definitions and usage
+// examples. They are used only for dictionary questions and remain ordinary
+// public websites; Koala does not send prompts to an AI service.
+const MULTILINGUAL_WIKTIONARY_SOURCES = LANGUAGE_PROFILES.map(({ code, label }) => ({
+  name: `Wiktionary — ${label}`,
+  url: `https://${code}.wiktionary.org/wiki/`,
+  category: "dictionary",
+  trust: 8,
+  language: code,
+  hints: ["dictionary", "translation", "word", "spelling", "definition", "meaning", "wiktionary", "słownik"]
+}));
+CRAWLER_SOURCES.push(...MULTILINGUAL_WIKTIONARY_SOURCES);
+
 const ALLOWED_CRAWLER_HOSTS = new Set(
   CRAWLER_SOURCES.map(source => new URL(source.url).hostname)
 );
@@ -385,6 +399,13 @@ export function getCrawlerTerms(question) {
     if (expansion.match.test(normalized)) terms.push(...expansion.terms);
   }
 
+  if (isDictionaryQuestion(question)) {
+    const target = requestedTarget(question);
+    const targetLabel = LANGUAGE_PROFILES.find(profile => profile.code === target)?.label;
+    if (targetLabel) terms.push(targetLabel.toLowerCase());
+    terms.push("translation", "dictionary", "meaning", "spelling");
+  }
+
   for (const term of rawTerms) {
     if (term.length >= 7) {
       const stem = term.replace(/(owego|owej|owych|ami|ach|owie|acji|ację|acja|enia|enie|ego|emu|ów|om|ie|em|ę|ą|y|a|e|u|i)$/u, "");
@@ -392,7 +413,14 @@ export function getCrawlerTerms(question) {
     }
   }
 
-  return unique(terms).filter(term => term.length >= minimumLength).slice(0, CRAWLER_MAX_TERMS);
+  const dictionaryTarget = requestedTarget(question);
+  const dictionaryTargetLabel = LANGUAGE_PROFILES.find(profile => profile.code === dictionaryTarget)?.label || "";
+  const prioritizedDictionaryTerms = isDictionaryQuestion(question)
+    ? tokenize(`${getDictionarySearchTerm(question)} ${dictionaryTargetLabel}`)
+    : [];
+  return unique([...prioritizedDictionaryTerms, ...terms])
+    .filter(term => term.length >= minimumLength)
+    .slice(0, CRAWLER_MAX_TERMS);
 }
 export function scoreCrawlerText(value, terms) {
   const normalized = normalizeSearchText(value);
@@ -1070,6 +1098,8 @@ export function selectCrawlerSources(question) {
   const text = normalizeSearchText(question);
   const has = pattern => pattern.test(text);
   const language = detectQuestionLanguage(question);
+  const dictionary = isDictionaryQuestion(question);
+  const dictionaryTarget = requestedTarget(question);
 
   const sports = has(/\b(mecz|mecze|spotkanie|terminarz\w*|fcbarcelona|fcbarcelony|barcelona|barcelony|barca|liga|pilka|pilkarski|uefa|najblizszy mecz)\b/);
   const news = has(/\b(co sie dzieje|co sie wydarzylo|wiadomosci|wiadomosciami|aktualnosci|newsy|wydarzenia|na swiecie|ze swiata|swiata|w polsce|dzisiejsze informacje|ostatnie wydarzenia|co nowego|podsumuj|news|latest|current events|noticias|actualidad|nouvelles|actualites|nachrichten|neuigkeiten|notizie|noticias|nieuws|nyheter)\b/);
@@ -1083,7 +1113,8 @@ export function selectCrawlerSources(question) {
   const daily = has(/\b(bezpieczenstwo|ostrzezenie|codzienny|zycie codzienne|porada|sprzatanie|recykling|food safety|everyday life)\b/);
 
   let categories;
-  if (sports) categories = ["sport"];
+  if (dictionary) categories = ["dictionary"];
+  else if (sports) categories = ["sport"];
   else if (news && PolandFocus && officialPoland) categories = ["news", "poland"];
   else if (news) categories = ["news"];
   else if (recipes) categories = ["recipes", "daily"];
@@ -1099,6 +1130,13 @@ export function selectCrawlerSources(question) {
   return CRAWLER_SOURCES
     .filter(source => categories.includes(source.category))
     .sort((a, b) => {
+      if (dictionary) {
+        const priority = source => source.language === (dictionaryTarget || language) ? 0
+          : source.language === "en" ? 1
+            : source.language === language ? 2 : 3;
+        const dictionaryFit = priority(a) - priority(b);
+        if (dictionaryFit) return dictionaryFit;
+      }
       const languageFit = Number(b.language === language) - Number(a.language === language);
       if (languageFit) return languageFit;
       const hintScoreA = scoreCrawlerText((a.hints || []).join(" "), queryTerms);
@@ -1179,11 +1217,30 @@ function isNewsArticlePage(source, pageUrl, page) {
 export function buildInternalSearchSeed(source, question) {
   try {
     const host = new URL(source?.url).hostname;
-    if (!ALLOWED_CRAWLER_HOSTS.has(host) || !host.endsWith(".wikipedia.org")) return null;
+    const isMediaWikiDictionary = host.endsWith(".wiktionary.org");
+    if (!ALLOWED_CRAWLER_HOSTS.has(host) || (!host.endsWith(".wikipedia.org") && !isMediaWikiDictionary)) return null;
+    if (source?.category === "dictionary" && isMediaWikiDictionary) {
+      const term = getDictionarySearchTerm(question).trim();
+      if (term) return new URL(`/wiki/${encodeURIComponent(term.replace(/\s+/g, "_"))}`, `https://${host}`).href;
+    }
     const query = String(question || "").trim().slice(0, 160);
     if (!query) return null;
     const searchUrl = new URL("https://" + host + "/w/index.php");
     searchUrl.searchParams.set("search", query);
+    return searchUrl.href;
+  } catch {
+    return null;
+  }
+}
+
+function buildDictionarySearchSeed(source, question) {
+  try {
+    const host = new URL(source?.url).hostname;
+    if (source?.category !== "dictionary" || !host.endsWith(".wiktionary.org") || !ALLOWED_CRAWLER_HOSTS.has(host)) return null;
+    const term = getDictionarySearchTerm(question).trim();
+    if (!term) return null;
+    const searchUrl = new URL("/w/index.php", `https://${host}`);
+    searchUrl.searchParams.set("search", term);
     return searchUrl.href;
   } catch {
     return null;
@@ -1214,9 +1271,15 @@ async function crawlPublicSite(source, question, terms, deadline) {
     // Najpierw strona startowa, bo z niej zwykle da się znaleźć bezpośrednie
     // linki do artykułów lub terminarza. Dopiero potem korzystamy z sitemap.
     const internalSearchSeed = buildInternalSearchSeed(source, question);
+    const dictionarySearchSeed = buildDictionarySearchSeed(source, question);
     // Wikipedia ma własne wyszukiwanie. Używamy go tylko na jawnie dozwolonej
     // domenie i respektujemy robots.txt tak samo jak dla każdej innej strony.
-    const queue = unique([...(internalSearchSeed ? [internalSearchSeed] : []), seed.href, ...orderedSitemap]).slice(0, 120);
+    const queue = unique([
+      ...(internalSearchSeed ? [internalSearchSeed] : []),
+      ...(dictionarySearchSeed ? [dictionarySearchSeed] : []),
+      seed.href,
+      ...orderedSitemap
+    ]).slice(0, 120);
 
     while (queue.length && visited.size < CRAWLER_MAX_PAGES_PER_SITE && Date.now() < deadline) {
       const url = queue.shift();
@@ -1236,8 +1299,9 @@ async function crawlPublicSite(source, question, terms, deadline) {
       }
 
       const path = new URL(finalUrl).pathname.toLowerCase();
-      const isWikipediaSearchPage = path === "/w/index.php" && new URL(finalUrl).hostname.endsWith(".wikipedia.org");
-      const isLanding = /^\/(en\/|news|world|world-news|aktualnosci|wiadomosci)?\/?$/i.test(path) || isWikipediaSearchPage;
+      const isWikiSearchPage = path === "/w/index.php"
+        && /\.(?:wikipedia|wiktionary)\.org$/i.test(new URL(finalUrl).hostname);
+      const isLanding = /^\/(en\/|news|world|world-news|aktualnosci|wiadomosci)?\/?$/i.test(path) || isWikiSearchPage;
       if (page.text.length < 80 && page.description.length < 30) continue;
 
       if (source.category === "sport") {
@@ -1633,6 +1697,7 @@ function summarizeResultText(result, terms) {
 }
 export function buildResearchSummary(question, results, terms) {
   const newsMode = results.some(result => result.category === "news");
+  const dictionaryMode = results.some(result => result.category === "dictionary");
   const language = detectQuestionLanguage(question);
   const picked = [];
   const seenArticles = new Set();
@@ -1686,6 +1751,7 @@ export function buildResearchSummary(question, results, terms) {
 
   const selected = picked.slice(0, newsMode ? 4 : 3);
   const paragraphs = selected.map(({ result, summary }) => {
+    if (dictionaryMode) return `**${cleanDisplayText(result.title, 160)}** — ${summary}`;
     if (!newsMode) return summary;
     const title = cleanDisplayText(result.title, 160);
     const date = result.date ? " (" + cleanDisplayText(result.date, 40) + ")" : "";
@@ -1700,6 +1766,12 @@ export function buildResearchSummary(question, results, terms) {
   const localized = leads[language] || leads.en;
   const sourceHeading = getResearchLabels(language).sources || "Sources for further reading";
   const sourceSection = sources.length ? `\n\n### ${sourceHeading}\n${sources.join("\n")}` : "";
+  if (dictionaryMode) {
+    const lead = language === "pl"
+      ? "📖 Znalazłam pasujące wpisy w słowniku internetowym. Oto najważniejsze informacje z haseł:"
+      : "📖 I found matching dictionary entries. Here are the relevant details:";
+    return `${lead}\n\n${paragraphs.join("\n\n")}${sourceSection}\n\nZnaczenie i tłumaczenie mogą zależeć od zdania. Otwórz hasło źródłowe, jeśli potrzebujesz wymowy, odmiany lub przykładów użycia.`;
+  }
   return localized[newsMode ? "news" : "general"] + "\n\n" + paragraphs.join("\n\n") + sourceSection;
 }
 
@@ -1778,9 +1850,9 @@ async function searchAllSources(question) {
 
 function isLocalUnknown(answer) {
   if (typeof answer !== "string") return false;
-  return normalizeSearchText(answer).includes(
-    "nie znalazlam jeszcze tego zagadnienia w mojej lokalnej bazie wiedzy"
-  );
+  const normalized = normalizeSearchText(answer);
+  return normalized.includes("nie znalazlam jeszcze tego zagadnienia w mojej lokalnej bazie wiedzy")
+    || normalized.includes("nie mam jeszcze wystarczajacej wiedzy zapisanej lokalnie");
 }
 
 function asksToVerifyOnline(message) {

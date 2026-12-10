@@ -5,7 +5,7 @@ import { solveSchoolProblem } from "./reasoning.mjs";
 import { generateEducationalMedia } from "./media-generator.mjs";
 import { getBlockedContentReason, getContentBlockMessage } from "./content-safety.mjs";
 import { getKnowledgeSearchPhrases, understandQuestion } from "./question-understanding.mjs";
-import { answerDictionaryQuestion } from "./dictionaries.mjs";
+import { answerDictionaryQuestion, isDictionaryQuestion } from "./dictionaries.mjs";
 
 /*
  * Koala.ai v7 — Brain — lokalny, edukacyjny silnik regułowy z kontekstem i dodatkową wiedzą historyczną.
@@ -487,6 +487,12 @@ function getQuestionRoute(question, localAnswer = "", history = []) {
   const topic = findKnowledge(text);
   const math = calculate(text) !== null;
   if (math) return { kind: "math", shouldSearchWeb: false };
+
+  if (isDictionaryQuestion(text)) {
+    const localDictionaryAnswer = answerDictionaryQuestion(text);
+    if (localDictionaryAnswer) return { kind: "knowledge", shouldSearchWeb: false, topic: "słownik lokalny" };
+    return { kind: "search", shouldSearchWeb: true, topic: null, searchQuery: text, dictionaryLookup: true };
+  }
 
   const followUpQuery = buildFollowUpSearchQuery(text, history);
   if (followUpQuery) {

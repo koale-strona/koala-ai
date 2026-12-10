@@ -20,7 +20,7 @@ function displayLanguageName(code) {
 }
 
 const LANGUAGE_ALIASES = {
-  pl: "polski|polsku|polish", en: "angielski|angielsku|english", de: "niemiecki|niemiecku|deutsch|german",
+  pl: "polski|polsku|polish", en: "angielski|angielsku|angielsky|english", de: "niemiecki|niemiecku|deutsch|german",
   es: "hiszpański|hiszpańsku|español|spanish", fr: "francuski|francusku|français|french",
   it: "włoski|włosku|italiano|italian", pt: "portugalski|portugalsku|português|portuguese",
   ru: "rosyjski|rosyjsku|русский|russian", uk: "ukraiński|ukraińsku|українська|ukrainian",
@@ -39,9 +39,36 @@ const LANGUAGE_ALIASES = {
   bg: "bułgarski|bułgarsku|български|bulgarian"
 };
 
+Object.assign(LANGUAGE_ALIASES, {
+  fa: "perski|persku|farsi|persian|فارسی", ur: "urdu|اردو", th: "tajski|tajsku|thai|ไทย",
+  af: "afrikaans", sq: "albański|albańsku|albanian|shqip", az: "azerski|azersku|azerbaijani|azərbaycan dili",
+  eu: "baskijski|baskijsku|basque|euskara", be: "białoruski|białorusku|belarusian|беларуская",
+  bs: "bośniacki|bośniacku|bosnian|bosanski", ca: "kataloński|katalońsku|catalan|català",
+  et: "estoński|estońsku|estonian|eesti", fil: "filipiński|filipińsku|filipino|tagalog",
+  gl: "galicyjski|galicyjsku|galician|galego", ka: "gruziński|gruzińsku|georgian|ქართული",
+  gu: "gudźarati|gujarati|ગુજરાતી", is: "islandzki|islandzku|icelandic|íslenska",
+  ga: "irlandzki|irlandzku|irish|gaeilge", kk: "kazachski|kazachsku|kazakh|қазақша",
+  kn: "kannada|ಕನ್ನಡ", km: "khmerski|khmersku|khmer|ខ្មែរ", lo: "laotański|laotańsku|lao|ລາວ",
+  lv: "łotewski|łotewsku|latvian|latviešu", lt: "litewski|litewsku|lithuanian|lietuvių",
+  mk: "macedoński|macedońsku|macedonian|македонски", ms: "malajski|malajsku|malay|bahasa melayu",
+  ml: "malajalam|malayalam|മലയാളം", mn: "mongolski|mongolsku|mongolian|монгол",
+  ne: "nepalski|nepalsku|nepali|नेपाली", pa: "pendżabski|pendżabsku|punjabi|ਪੰਜਾਬੀ",
+  ps: "paszto|pashto|پښتو", si: "syngaleski|syngalesku|sinhala|සිංහල",
+  sl: "słoweński|słoweńsku|slovenian|slovenščina", so: "somalijski|somalijsku|somali|soomaali",
+  ta: "tamilski|tamil|தமிழ்", te: "telugu|తెలుగు", uz: "uzbecki|uzbecku|uzbek|oʻzbekcha",
+  yo: "joruba|yoruba|yorùbá", zu: "zuluski|zulusku|zulu|isizulu",
+  am: "amharski|amharsku|amharic|አማርኛ", hy: "armeński|armeńsku|armenian|հայերեն",
+  my: "birmański|birmańsku|burmese|မြန်မာဘာသာ"
+});
+
 // Jedna pozycja zawiera odpowiedniki w kilku językach, dzięki czemu ten sam
 // słownik obsługuje pytania polsko-angielskie i między innymi wymienionymi językami.
 const WORDS = [
+  { pl: "cześć", en: "hello; hi", de: "Hallo", es: "hola", fr: "salut; bonjour", it: "ciao", pt: "olá", ru: "привет", uk: "привіт", cs: "ahoj", sk: "ahoj" },
+  { pl: "dzień dobry", en: "good morning; good day", de: "Guten Morgen; Guten Tag", es: "buenos días", fr: "bonjour", it: "buongiorno", pt: "bom dia", ru: "доброе утро", uk: "добрий день", cs: "dobrý den", sk: "dobrý deň" },
+  { pl: "do widzenia", en: "goodbye; see you", de: "Auf Wiedersehen", es: "adiós", fr: "au revoir", it: "arrivederci", pt: "adeus", ru: "до свидания", uk: "до побачення", cs: "na shledanou", sk: "dovidenia" },
+  { pl: "dziękuję", en: "thank you; thanks", de: "Danke", es: "gracias", fr: "merci", it: "grazie", pt: "obrigado; obrigada", ru: "спасибо", uk: "дякую", cs: "děkuji", sk: "ďakujem" },
+  { pl: "proszę", en: "please; you’re welcome", de: "Bitte", es: "por favor", fr: "s’il vous plaît", it: "per favore", pt: "por favor", ru: "пожалуйста", uk: "будь ласка", cs: "prosím", sk: "prosím" },
   { pl: "szkoła", en: "school", de: "Schule", es: "escuela", fr: "école", it: "scuola", pt: "escola", ru: "школа", uk: "школа", cs: "škola", sk: "škola" },
   { pl: "dom", en: "house; home", de: "Haus; Zuhause", es: "casa; hogar", fr: "maison; foyer", it: "casa", pt: "casa", ru: "дом", uk: "дім", cs: "dům", sk: "dom" },
   { pl: "kot", en: "cat", de: "Katze", es: "gato", fr: "chat", it: "gatto", pt: "gato", ru: "кошка", uk: "кіт", cs: "kočka", sk: "mačka" },
@@ -212,7 +239,7 @@ const GRAMMAR_NOTES = {
   "hiszpańskie ser i estar": "Ser opisuje między innymi tożsamość i cechy, a estar często stan lub położenie. Dobór zależy od znaczenia i całego zdania; reguła nie sprowadza się do prostego „stałe kontra chwilowe”."
 };
 
-function requestedTarget(text) {
+export function requestedTarget(text) {
   const folded = fold(text);
   const suffix = folded.match(/\b(?:na|po|into|to|in|en)\s+(.+)$/);
   const searchTarget = suffix?.[1] || folded;
@@ -223,6 +250,22 @@ function requestedTarget(text) {
     if (searchTarget.includes(fold(label))) return code;
   }
   return null;
+}
+
+export function getDictionarySearchTerm(question) {
+  let term = String(question || "").trim()
+    .replace(/^.*?\b(?:jak(?:\s+po\s+[\p{L}]+)?\s+jest|jak jest|jak powiedziec|how do you say|what is|translate|przet[lł]umacz\w*|tlumacz\w*|co znaczy|what does|como se dice|meaning of)\s+/iu, "")
+    .replace(/\b(?:mean|meaning|significa|znaczy)\b.*$/iu, "")
+    .replace(/\s+(?:po|na|in|into|to|en)\s+[\p{L}\p{M}-]+\s*$/iu, "")
+    .replace(/^(?:sema|please|prosz[eę]|powiedz mi|tell me|can you|could you)\s+/iu, "")
+    .replace(/["'“”„?]+/gu, "")
+    .trim();
+  return term;
+}
+
+export function isDictionaryQuestion(question) {
+  const text = fold(question);
+  return /\b(przetlumacz\w*|tlumacz\w*|tlumaczenie\w*|translate\w*|traduc\w*|traduire|ubersetz\w*|traduci|traduz\w*|переведи|переклади|preloz\w*|jak jest .* po|jak po .* jest|jak powiedziec|how do you say|what is .* in|como se dice|en ingles|in english|co znaczy|co to znaczy|que significa|que veut dire|was bedeutet|what does .* mean|meaning of|synonim\w*|sinonim\w*|synonym\w*|antonim\w*|antonym\w*|jak sie pisze|jak zapisac|pisownia|ortografia|spell check|check spelling|how do you spell|rechtschreibung|orthographe|como se escribe|wie schreibt man)\b/.test(text);
 }
 
 function findWord(question) {
@@ -260,14 +303,14 @@ function answerSpelling(question) {
     const changes = [...new Map(found.map(item => [`${item.wrong}:${item.right}`, item])).values()];
     return `## 📖 Słownik ortograficzny\n\nPoprawny zapis: **${corrected.trim()}**\n\n${changes.map(item => `• „${item.wrong}” → „${item.right}”`).join("\n")}\n\nTo lokalny zestaw częstych pomyłek; przy rzadszym wyrazie mogę nie znać poprawnej formy.`;
   }
-  return "📖 Nie znalazłam w tekście znanej mi częstej literówki. To nie jest jeszcze pełny słownik wszystkich form — wklej samo słowo lub całe zdanie, a sprawdzę je dokładniej w dostępnych regułach.";
+  return null;
 }
 
 export function answerDictionaryQuestion(question) {
   const raw = String(question || "").trim();
   const text = fold(raw);
   const asksSpelling = /\b(jak sie pisze|jak zapisac|pisownia|ortografia|sprawdz pisownie|sprawdz ortografie|czy poprawnie napis|popraw zapis|spell check|check spelling|how do you spell|rechtschreibung|orthographe|como se escribe|comment ecrire|come si scrive|como se escreve|wie schreibt man|jak se pise)\b/.test(text);
-  const asksTranslation = /\b(przetlumacz\w*|tlumacz\w*|tlumaczenie\w*|translate\w*|traduc\w*|traduire|ubersetz\w*|traduci|traduz\w*|переведи|переклади|preloz\w*|jak jest .* po|jak powiedziec|how do you say|what is .* in|como se dice|en ingles|en frances|en aleman|in english|in german|in french|in spanish|po angielsku|po niemiecku|po hiszpansku|po francusku|po wlosku|po portugalsku|po rosyjsku|po ukrainsku|po czesku|po slowacku|na angielski|na niemiecki|na hiszpanski|na francuski|na wloski|na portugalski|na rosyjski|na ukrainski|na czeski|na slowacki)\b/.test(text);
+  const asksTranslation = /\b(przetlumacz\w*|tlumacz\w*|tlumaczenie\w*|translate\w*|traduc\w*|traduire|ubersetz\w*|traduci|traduz\w*|переведи|переклади|preloz\w*|jak jest .* po|jak po .* jest|jak powiedziec|how do you say|what is .* in|como se dice|en ingles|en frances|en aleman|in english|in german|in french|in spanish|po angielsk\w*|po niemieck\w*|po hiszpansk\w*|po francusk\w*|po wlosk\w*|po portugalsk\w*|po rosyjsk\w*|po ukrainsk\w*|po czesk\w*|po slowack\w*|na angiels\w*|na niemieck\w*|na hiszpansk\w*|na francusk\w*|na wlosk\w*|na portugalsk\w*|na rosyjsk\w*|na ukrainsk\w*|na czesk\w*|na slowack\w*)\b/.test(text);
   const asksSynonym = /\b(synonim\w*|sinonim\w*|synonym\w*|wyraz bliskoznawczy|bliskoznaczne)\b/.test(text);
   const asksAntonym = /\b(antonim\w*|antonym\w*|wyraz przeciwstawny|przeciwienstwo slowa)\b/.test(text);
   const asksMeaning = /\b(co znaczy|co to znaczy|que significa|que veut dire|was bedeutet|znaczenie slowa|definicja slowa|co oznacza slowo|what does .* mean|meaning of)\b/.test(text);
@@ -275,17 +318,20 @@ export function answerDictionaryQuestion(question) {
   const asksDictionaryList = /\b(jakie slowniki|jakie slowniki masz|rodzaje slownikow|slowniki koali|slownik ortograficzny)\b/.test(text);
 
   if (asksDictionaryList) {
-    return "## 📚 Słowniki offline Koali\n\nMam lokalne hasła do tłumaczeń szkolnych (polski, angielski, niemiecki, hiszpański, francuski, włoski, portugalski, rosyjski, ukraiński, czeski i słowacki), listę częstych pomyłek ortograficznych po polsku i w kilku językach, polskie synonimy i antonimy oraz krótkie hasła definicyjne i gramatyczne.\n\nTo kuratorowany zestaw w kodzie, a nie pełny słownik wszystkich wyrazów. Możesz zapytać np. „jak się pisze napewno?”, „synonim słowa szybki”, „co znaczy noun?” albo „jak jest komórka po angielsku?”";
+    return "## 📚 Słowniki Koali\n\nKoala ma lokalny zestaw częstych tłumaczeń, poprawek pisowni, synonimów, antonimów i krótkich definicji. Gdy brakuje hasła, automatycznie szuka go w publicznych Wikisłownikach dla obsługiwanych języków i streszcza znaleziony wpis. Nie korzysta przy tym z zewnętrznego modelu AI.\n\nZapytaj np. „jak się pisze napewno?”, „synonim słowa szybki?”, „co znaczy noun?” albo „jak jest cześć po hiszpańsku?”";
   }
 
-  if (asksSpelling) return answerSpelling(raw);
+  if (asksSpelling) {
+    const language = requestedTarget(raw) || detectQuestionLanguage(raw);
+    return SPELLING_FIXES[language] ? answerSpelling(raw) : null;
+  }
 
   if (asksTranslation) {
     const word = findWord(raw);
-    if (!word) return "📖 Nie mam jeszcze tego hasła w lokalnym słowniku. Spróbuj podać pojedyncze słowo i język docelowy, np. „jak jest komórka po angielsku?”";
+    if (!word) return null;
     const target = requestedTarget(raw) || "en";
     const value = word[target];
-    if (!value) return `📖 W lokalnym słowniku nie mam jeszcze tłumaczenia „${word.pl}” na ${displayLanguageName(target)}. Mogę podać hasło po angielsku: **${word.en}**.`;
+    if (!value) return null;
     return `## 📖 Słownik ${displayLanguageName(target)}\n\n**${word.pl}** → **${value}**${value.includes(";") ? " (zależnie od kontekstu)" : ""}\n\nTo krótkie hasło słownikowe. Jeśli podasz całe zdanie, pomogę dobrać tłumaczenie do kontekstu.`;
   }
 
@@ -293,7 +339,7 @@ export function answerDictionaryQuestion(question) {
     const language = detectQuestionLanguage(raw);
     const dictionary = SYNONYM_DICTIONARIES[language] || POLISH_WORDS;
     const word = Object.keys(dictionary).sort((a, b) => b.length - a.length).find(key => text.includes(fold(key)));
-    if (!word) return "📖 Nie mam jeszcze tego hasła w lokalnym słowniku synonimów. Podaj pojedynczy wyraz i język, a sprawdzę dostępny zestaw.";
+    if (!word) return null;
     const values = dictionary[word][asksSynonym ? "synonyms" : "antonyms"];
     return `## 📖 Słownik ${asksSynonym ? "synonimów" : "antonimów"}\n\n**${word}**: ${values.join(", ")}.\n\nDobór zależy od zdania — nie każdy wyraz z listy pasuje w każdym kontekście.`;
   }
