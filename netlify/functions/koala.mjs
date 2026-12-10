@@ -438,7 +438,7 @@ function getCrawlerSnippet(page, terms) {
       key: normalizeSearchText(paragraph).slice(0, 180),
       score: scoreCrawlerText(paragraph, terms)
     }))
-    .filter(item => item.score > 0)
+    .filter(item => item.score > 0 && !isCrawlerBoilerplate(item.text))
     .sort((a, b) => b.score - a.score || b.text.length - a.text.length);
 
   if (ranked.length) {
@@ -453,10 +453,10 @@ function getCrawlerSnippet(page, terms) {
     return selected.join("\n\n").slice(0, 1500);
   }
 
-  const fallback = page.description && page.description.length >= 90
+  const fallback = page.description && page.description.length >= 90 && !isCrawlerBoilerplate(page.description)
     ? page.description
     : (page.text || page.description || "");
-  return fallback.slice(0, 1100);
+  return isCrawlerBoilerplate(fallback) ? "" : fallback.slice(0, 1100);
 }
 
 // ---------------------------------------------------------------------------
@@ -1071,7 +1071,7 @@ export function selectCrawlerSources(question) {
   const has = pattern => pattern.test(text);
   const language = detectQuestionLanguage(question);
 
-  const sports = has(/\b(mecz|mecze|spotkanie|terminarz|fcbarcelona|fcbarcelony|barcelona|barcelony|barca|liga|pilka|pilkarski|uefa|najblizszy mecz)\b/);
+  const sports = has(/\b(mecz|mecze|spotkanie|terminarz\w*|fcbarcelona|fcbarcelony|barcelona|barcelony|barca|liga|pilka|pilkarski|uefa|najblizszy mecz)\b/);
   const news = has(/\b(co sie dzieje|co sie wydarzylo|wiadomosci|wiadomosciami|aktualnosci|newsy|wydarzenia|na swiecie|ze swiata|swiata|w polsce|dzisiejsze informacje|ostatnie wydarzenia|co nowego|podsumuj|news|latest|current events|noticias|actualidad|nouvelles|actualites|nachrichten|neuigkeiten|notizie|noticias|nieuws|nyheter)\b/);
   const astronomy = has(/\b(kosmos|kosmosu|astronomia|planeta|planety|nasa|eksploracji kosmosu|misja kosmiczna|space|astronomy|planet|espacio|astronomia|univers|weltraum|universo|spazio)\b/);
   const science = has(/\b(nauka|naukowy|badania|biologia|fizyka|chemia|fotosynteza|chlorofil|science|research|biology|physics|chemistry|ciencia|investigacion|biologia|physique|chimie|wissenschaft|forschung|biologie|wissenschaft|scienza|ricerca|fisica|ciencia|pesquisa)\b/);
@@ -1593,30 +1593,44 @@ function buildSportsNoDataAnswer() {
   return `## 🐨 Nie udało się potwierdzić terminu meczu\n\nZnalazłam strony terminarzy, ale nie udało mi się wiarygodnie odczytać z nich daty i godziny najbliższego spotkania. Nie będę zgadywać ani podawać przypadkowego meczu z innej sekcji klubu.\n\n### Oficjalne terminarze\n${links}\n\nMożesz otworzyć źródła powyżej. Koala spróbuje ponownie przy następnym zapytaniu.`;
 }
 
+function isCrawlerBoilerplate(value) {
+  const text = normalizeSearchText(value);
+  return /for the best possible experience|we recommend using (?:chrome|firefox|microsoft edge)|browser (?:is )?not supported|please update your browser|enable javascript|javascript is (?:not enabled|required)|wymagana jest obsluga javascript|wlacz obsluge javascript|sign in to continue|subscribe to continue|access denied|403 forbidden/.test(text);
+}
+
 function summarizeResultText(result, terms) {
   const raw = result.text || result.description || result.fullText || "";
   const paragraphs = raw.split(/\n+/)
     .map(value => cleanDisplayText(value, 900))
-    .filter(value => value.length >= 75 && !/^(home|menu|subscribe|sign in|read more|latest news)$/i.test(value));
-  const ranked = paragraphs.map(text => ({
-    text,
-    score: scoreCrawlerText(text, terms) + Math.min(text.length / 350, 1.5)
-  })).sort((a, b) => b.score - a.score);
-  const text = ranked[0]?.text || cleanDisplayText(result.description || raw, 600);
-  const sentences = (text.match(/[^.!?]+[.!?]+|[^.!?]+$/gu) || [text])
-    .map(value => cleanDisplayText(value, 420))
-    .filter(value => value.length >= 55);
-  const best = sentences
-    .map(sentence => ({
-      sentence,
-      score: scoreCrawlerText(sentence, terms) + Math.min(sentence.length / 260, 1)
-    }))
-    .sort((a, b) => b.score - a.score)[0]?.sentence || cleanDisplayText(text, 360);
-  if (best.length <= 360) return best;
-  const compact = best.slice(0, 357).replace(/\s+\S*$/, "").trim();
-  return compact ? compact + "…" : best.slice(0, 357) + "…";
-}
+    .filter(value => value.length >= 55
+      && !isCrawlerBoilerplate(value)
+      && !/^(home|menu|subscribe|sign in|read more|latest news)$/i.test(value));
+  const candidates = paragraphs.flatMap(paragraph =>
+    (paragraph.match(/[^.!?]+[.!?]+|[^.!?]+$/gu) || [paragraph])
+      .map(value => cleanDisplayText(value, 420))
+      .filter(sentence => sentence.length >= 45 && !isCrawlerBoilerplate(sentence))
+      .map(sentence => ({
+        sentence,
+        key: normalizeSearchText(sentence).slice(0, 100),
+        score: scoreCrawlerText(sentence, terms) + Math.min(sentence.length / 260, 1)
+      }))
+  ).sort((a, b) => b.score - a.score);
 
+  const selected = [];
+  const seen = new Set();
+  for (const candidate of candidates) {
+    if (!candidate.key || seen.has(candidate.key)) continue;
+    seen.add(candidate.key);
+    selected.push(candidate.sentence);
+    if (selected.length >= 2) break;
+  }
+  if (!selected.length) return "";
+
+  return selected.map(sentence => {
+    if (sentence.length <= 230) return sentence;
+    return sentence.slice(0, 227).replace(/\s+\S*$/, "").trim() + "…";
+  }).join(" ");
+}
 export function buildResearchSummary(question, results, terms) {
   const newsMode = results.some(result => result.category === "news");
   const language = detectQuestionLanguage(question);
@@ -1692,7 +1706,7 @@ export function buildResearchSummary(question, results, terms) {
 function isBarcaFixtureQuestion(question) {
   const text = normalizeSearchText(question);
   return /\b(fcbarcelona|fcbarcelony|barcelona|barca|barcelony)\b/.test(text) &&
-    /\b(mecz|mecze|terminarz|spotkanie|najblizszy|najblizsza|kiedy|kalendarz|gra)\b/.test(text);
+    /\b(mecz\w*|spotkan\w*|terminarz\w*|najblizszy|najblizsza|kiedy|kalendarz\w*|gra\w*)\b/.test(text);
 }
 
 async function searchAllSources(question) {
